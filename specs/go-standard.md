@@ -57,8 +57,12 @@ Linux da malha sobre três diretrizes obrigatórias:
        materializador contínuo de `/etc/railapp/`;
      - `./apps/railapp-netd/` — daemon provisionador de rede Linux (loopbacks
        `lo4`/`lo6` e túneis via `netlink`/`wgctrl`);
+     - `./apps/railapp-ospf/` — daemon de sondagem unidirecional de latência
+       (*ping-pong* 3-way) e controle dinâmico OSPFv2/OSPFv3 + BFD sobre FRR
+       (`./specs/ospf.md`);
      - `./apps/railappctl/` — ferramenta CLI administrativa (`server init`,
-       `server join`, `discover-vlinks`, `validate`, `status`, `peers`, etc.).
+       `server join`, `discover-vlinks`, `validate`, `status`, `peers`, `ospf`,
+       etc.).
 5. **Execução em primeiro plano e sinais POSIX:**
    - Os programas **NÃO DEVEM** realizar *fork/daemonize* próprio; **DEVEM**
      executar em *foreground* sob controle direto do `systemd`;

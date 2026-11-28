@@ -39,6 +39,9 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
         │
         ▼
 6. ./specs/kvmesh.md       → Topologia kvsync por role, descoberta via address, auto-mesh e provisionador MVP
+        │
+        ▼
+7. ./specs/ospf.md         → OSPFv2/OSPFv3 + BFD sobre FRR, custo por latência (ping-pong 3-way) e política anti-loop
 ```
 
 > **Arquivo local de ambiente de produção (`./specs/cloud-*.md`):** quando presente no workspace local (ignorado pelo Git via `.gitignore`), leia também `./specs/cloud-*.md` antes de compilar, testar ou implantar alterações — ele define os servidores reais do cluster, credenciais/portas de acesso SSH e a política de *deploy* imediato em produção.
@@ -57,7 +60,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ### 3.1 [`./specs/go-standard.md`](./specs/go-standard.md) — Padrão Go, `systemd` e bibliotecas LogHub
 - **Versão atual:** `0.2`
 - **Escopo e conteúdo:**
-  - **Linguagem exclusiva e layout:** monorepo Go (`>= 1.22`, `go.mod` na raiz, pacotes em `./pkg/` e todos os programas em subpastas de `./apps/`: `railapp-kvsync`, `railapp-netd`, `railappctl`), compilação estática `CGO_ENABLED=0` com SQLite em Go puro (`modernc.org/sqlite`).
+  - **Linguagem exclusiva e layout:** monorepo Go (`>= 1.22`, `go.mod` na raiz, pacotes em `./pkg/` e todos os programas em subpastas de `./apps/`: `railapp-kvsync`, `railapp-netd`, `railapp-ospf`, `railappctl`), compilação estática `CGO_ENABLED=0` com SQLite em Go puro (`modernc.org/sqlite`).
   - **Compatibilidade com [`go-loghub-ident`](https://github.com/patrickbrandao/go-loghub-ident):** chamada única a `lhident.Initialize()` no início de `main()`, mapeamento de `MachineID()` (`crid`), `AgentUUID()` (campo `from` do envelope LogHub), `AgentName()`, `Hostname()`, `Workspace()` (`railapp`) e isolamento de `DATADIR` por serviço.
   - **Compatibilidade com [`go-loghub-uuidv7`](https://github.com/patrickbrandao/go-loghub-uuidv7):** geração de versões e identificadores de entidades em **`uuidv7.Level3`** (nanossegundos), reutilização concorrente de `uuidv7.NewGenerator()`, validação estrita (`IsValid()`) e consultas de intervalo (`MinAt`, `RangeAt`).
   - **Supervisão obrigatória via `systemd`:** unidades `.service` com `StateDirectory=railapp/<servico>` (garantindo a existência de `DATADIR`), saída no `journald` e `RestartPreventExitStatus` cobrindo os códigos `100`–`114` do `go-loghub-ident`.
@@ -104,7 +107,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ---
 
 ### 3.5 [`./specs/tunnels.md`](./specs/tunnels.md) — Manifesto de túneis e enlaces entre servidores
-- **Versão atual:** `0.2`
+- **Versão atual:** `0.3`
 - **Caminhos locais governados:** `/etc/railapp/tunnels/<name>.ini` (permissões restritas `0700`/`0600` por conter segredos criptográficos).
 - **Escopo e conteúdo:**
   - **Manifestos simétricos (espelhados):** o mesmo arquivo `.ini` reside identicamente em todos os servidores participantes do túnel, ordenando `a_*` (Ponta A, menor `srvid`) e `b_*` (Ponta B, maior `srvid`), ou listando `members` no modo multicast.
@@ -117,7 +120,8 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
     - IPv4 `/30` sobre `169.254.0.0/16` (preservando `169.254.252.0/22` para `servers.md`);
     - IPv6 ULA `/126` sobre `fd00:169:254::/64`;
     - IPv6 *link-local* `/64` sobre `fe80::169:254:<hex(tunnel_id)>:1..2/64`.
-  - **62 propriedades no JSON raiz + objeto `params`** tipado por família de protocolo, regras de elegibilidade operacional, validação cruzada contra `/etc/railapp/vlinks/`, prevenção de colisão de portas/VNIs/`xfrm_if_id` e semântica de `trusted_path` e `group`.
+  - **Sinalizadores de roteamento por túnel:** booleanos `ospfv2` (padrão `true`), `ospfv3` (padrão `true`) e `bgp` (padrão `false`), restringidos automaticamente conforme `kind` e capacidade IP interna.
+  - **65 propriedades no JSON raiz + objeto `params`** tipado por família de protocolo, regras de elegibilidade operacional, validação cruzada contra `/etc/railapp/vlinks/`, prevenção de colisão de portas/VNIs/`xfrm_if_id` e semântica de `trusted_path` e `group`.
 
 ---
 
@@ -131,18 +135,29 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 
 ---
 
-### 3.7 `./specs/cloud-*.md` — Ambiente de produção *(local, ignorado no Git)*
+### 3.7 [`./specs/ospf.md`](./specs/ospf.md) — Roteamento dinâmico OSPFv2/OSPFv3 por latência unidirecional e política anti-loop
+- **Versão atual:** `0.1`
+- **Caminhos locais governados:** `/etc/railapp/ospf.ini` (opcional, *zero-config*), `/run/railapp/ospf-state.json` e configuração gerenciada do FRRouting (`/etc/frr/`).
+- **Escopo e conteúdo:**
+  - **Fórmula determinística de custo OSPF:** `clamp(floor(lat_us * 256 / 1000), 1, 65534)` (`1 ms = 256` pontos), reservando `65535` (RFC 6987 *Max-Metric*) para *cold-start*, falha consecutiva de sondas e manutenção (`overload`).
+  - **Sondagem *ping-pong* 3-way unidirecional (UDP `48101` c/ `SO_BINDTODEVICE`):** pacotes de `72` bytes (`PING` → `PONG` → `ACK`) com 4 timestamps separando `TX` e `RX` sobre `RTT_mono` líquido e guarda de sanidade NTP (`adjtimex` com fallback automático para `RTT_mono / 2`).
+  - **Coleta a cada `15s`, média das menores amostras e histerese:** micro-rajadas de `3` sondas, janela deslizante de `8` ciclos (`2 min`), média das `3` menores latências e histerese de `5%` (mínimo `4` pontos) com atualização cirúrgica via `vtysh`.
+  - **OSPFv2 + OSPFv3 + BFD sobre FRR (`railapp-ospf`):** área única `0.0.0.0`, `router-id = server.lo4`, modo `point-to-point` nos túneis encapsulados e perfil BFD `300ms × 3` (`~0,9s`).
+  - **Política estrita de rotas e dupla barreira anti-loop de *underlay*:** permite exclusivamente rotas naturais OSPF, loopbacks (`lo4/32`, `lo6/128`) e redes privadas conectadas em `10.128.0.0/9` (`metric-type 1`); proíbe explicitamente na exportação e na FIB (`zebra`) todas as sub-redes e IPs de links (`address`, `local`, `bind`, `endpoint`, `gateway`).
+
+---
+
+### 3.8 `./specs/cloud-*.md` — Ambiente de produção *(local, ignorado no Git)*
 - **Caminho local:** `./specs/cloud-*.md` *(listado em `.gitignore`; não participa do versionamento Git).*
 - **Escopo e conteúdo:** inventário do ambiente de produção do operador (servidores, acesso SSH e política de *deploy*). Mantido apenas localmente: **NÃO** versionar.
 
 ---
 
-## 4. Especificações Planejadas (Fase 2) e Fronteiras de Escopo
+## 4. Especificações Planejadas (Fase 2+) e Fronteiras de Escopo
 
-Ao evoluir ou consultar este repositório, observe as fronteiras reservadas para a Fase 2 em `./specs/`:
+Ao evoluir ou consultar este repositório, observe as fronteiras reservadas para especificações subsequentes em `./specs/`:
 
-- **Roteamento dinâmico *(planejado)*:** provisionamento de OSPFv2, OSPFv3, Babel, BGP (ativado quando `server.asn > 0`, usando `server.lo4` como `router-id`) e BFD sobre as interfaces declaradas em `tunnels.md`.
-- **Telemetria / Beacon *(planejado)*:** medição ativa de latência unidirecional/RTT e perda entre pares para cálculo dinâmico de custo de rotas.
+- **BGP e Babel *(planejado)*:** provisionamento de BGP (ativado quando `server.asn > 0` e/ou `tunnel.bgp == true`, usando `server.lo4` como `router-id`), Babel e políticas de compartilhamento de faixas adicionais de *workloads*.
 - **Segurança de transporte `kvsync`/`kvmesh` *(planejado)*:** mTLS/TLS obrigatório e gestão de credenciais do cluster após estabilização funcional da v1.
 
 ---

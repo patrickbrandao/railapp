@@ -1,9 +1,9 @@
 # tunnels — Manifesto de túneis e enlaces entre servidores
 
 > Especificação do diretório de configuração, da nomenclatura determinística, do formato `.ini` espelhado, do catálogo de protocolos e overheads, do endereçamento interno (IPAM), das regras de carregamento e da representação JSON.
-> Versão do documento: **0.2** · Data: 2026-11-28
+> Versão do documento: **0.3** · Data: 2026-11-28
 >
-> Este documento especifica a declaração e validação dos túneis e enlaces ancorados sobre `vlinks` (`./specs/vlinks.md`) entre servidores identificados conforme `./specs/servers.md`. Não trata da implementação do daemon de provisionamento nem de protocolos de roteamento dinâmico.
+> Este documento especifica a declaração e validação dos túneis e enlaces ancorados sobre `vlinks` (`./specs/vlinks.md`) entre servidores identificados conforme `./specs/servers.md`, incluindo os sinalizadores declarativos de roteamento dinâmico (`ospfv2`, `ospfv3`, `bgp`) consumidos por `./specs/ospf.md` e especificações futuras. Não trata da implementação do daemon de provisionamento nem dos motores de roteamento dinâmico.
 
 As palavras **DEVE**, **NÃO DEVE**, **PODE** e **RECOMENDA-SE** têm o sentido
 normativo usual: DEVE é obrigatório, PODE é opcional, RECOMENDA-SE é o
@@ -398,12 +398,12 @@ Regras sintáticas:
 
 ## 6. Propriedades do `tunnel`
 
-Todo objeto `tunnel` no JSON possui **exatamente 62 propriedades na raiz** (61
+Todo objeto `tunnel` no JSON possui **exatamente 65 propriedades na raiz** (64
 campos escalares + 1 objeto `params` tipado conforme o protocolo da seção 6.5).
 Nenhum campo assume `null` no JSON: strings não aplicáveis usam `""`, inteiros
 usam `0` e booleanos usam `false`.
 
-### 6.1 Resumo das 62 propriedades de raiz
+### 6.1 Resumo das 65 propriedades de raiz
 
 | Propriedade | Tipo JSON | Origem / Padrão | Resumo |
 |---|---|---|---|
@@ -426,6 +426,9 @@ usam `0` e booleanos usam `false`.
 | `ttl` | `number` (int) | *(padrão por `type`)* | TTL / Hop Limit externo dos pacotes encapsulados (`0`–`255`). |
 | `df` | `string` | `"unset"` | Política Don't Fragment externa: `"unset"`, `"set"`, `"clear"`, `"inherit"`. |
 | `keepalive` | `number` (int) | `0` ou `15` | Intervalo de keepalive em segundos (`0` = desativado). |
+| `ospfv2` | `boolean` | `true` *(se IPv4 em `"p2p"`)* | Ativa adjacência OSPFv2 (IPv4) sobre o túnel (`./specs/ospf.md`). |
+| `ospfv3` | `boolean` | `true` *(se IPv6 em `"p2p"`)* | Ativa adjacência OSPFv3 (IPv6) sobre o túnel (`./specs/ospf.md`). |
+| `bgp` | `boolean` | `false` | Ativa sessão BGP direta sobre o túnel (reservado para especificação futura). |
 | `a_srvid` / `b_srvid` | `string` | *(de `name` ou `""`)* | Código de 3 dígitos do servidor A / B (`"001"`–`"999"`). |
 | `a_slot` / `b_slot` | `string` | *(de `name` ou `""`)* | Letra de ordem do `vlink` em A / B (`"a"`–`"z"`). |
 | `a_crid` / `b_crid` | `string` | `""` | Identificador único de máquina do servidor A / B. |
@@ -520,6 +523,37 @@ usam `0` e booleanos usam `false`.
     `direction != "both"` em protocolo que suporte keepalive: se omitido assume
     **`15`** (mas aceita `0` se declarado explicitamente);
   - Nos demais casos: padrão **`0`**.
+
+#### `ospfv2`, `ospfv3` e `bgp`
+- **Valores aceitos no `.ini`:** `true`, `false`, `on`, `off`, `1`, `0`
+  (*case-insensitive*).
+- **Representação no JSON:** booleano nativo (`true` ou `false`).
+- **Padrões quando omitidos ou inválidos:**
+  - `ospfv2`: **`true`** (OSPFv2 sempre ativo por padrão nos túneis com suporte IPv4);
+  - `ospfv3`: **`true`** (OSPFv3 sempre ativo por padrão nos túneis com suporte IPv6);
+  - `bgp`: **`false`** (desativado por padrão; reservado para especificação futura de BGP).
+- **Restrições automáticas por modalidade e capacidade interna de endereçamento:**
+  - Quando `kind == "mcast"` (`vxlan-mcast4` e `vxlan-mcast6`, que operam em
+    bridge L2 sem IPs de túnel): `ospfv2`, `ospfv3` e `bgp` **DEVEM** ser
+    forçadamente `false` (notificando no log caso um valor verdadeiro tenha sido
+    declarado no `.ini`);
+  - Quando `kind == "p2p"` e o túnel não possui endereçamento interno IPv4
+    resolvido (`a_ipv4 == ""` ou `b_ipv4 == ""`, como em `direct6` ou protocolos
+    exclusivamente IPv6 internos da seção 6.4.3): `ospfv2` **DEVE** ser
+    forçadamente `false` (notificando no log caso `true` tenha sido declarado);
+  - Quando `kind == "p2p"` e o túnel não possui endereçamento interno IPv6
+    resolvido (`(a_ipv6 == "" || b_ipv6 == "") && (a_llv6 == "" || b_llv6 == "")`,
+    como em `direct4`, `ipip4` ou protocolos exclusivamente IPv4 internos da
+    seção 6.4.3): `ospfv3` **DEVE** ser forçadamente `false` (notificando no log
+    caso `true` tenha sido declarado);
+  - Quando `kind == "p2p"` e nenhum endereçamento interno IPv4 ou IPv6 estiver
+    presente, `bgp` também é forçadamente `false`.
+- **Semântica operacional em `direct4` e `direct6` (`./specs/ospf.md` seção 7.2.3):**
+  embora `direct4` resolva `ospfv2 = true` e `direct6` resolva `ospfv3 = true`
+  por padrão no manifesto, o daemon `railapp-ospf` suprime a ativação OSPF na
+  interface física caso o mesmo `vlink` local ou remoto também ancore qualquer
+  túnel encapsulado ativo (`layer != "native"`), prevenindo recursão sobre o
+  *underlay*.
 
 ---
 
@@ -842,10 +876,13 @@ A resolução de cada arquivo válido **DEVE** ocorrer exatamente nesta ordem:
    - Se `kind == "p2p"` e `ovpn_role == "auto"` em `openvpn-*`, resolve
      `ovpn_role` efetivo (`"a-server"` ou `"b-server"`) a partir de
      `a_direction` e `b_direction`.
-7. **Endereçamento interno (`a_ipv4`, `b_ipv4`, `a_ipv6`, `b_ipv6`, `a_llv6`, `b_llv6`):**
+7. **Endereçamento interno (`a_ipv4`, `b_ipv4`, `a_ipv6`, `b_ipv6`, `a_llv6`, `b_llv6`) e flags de roteamento (`ospfv2`, `ospfv3`, `bgp`):**
    - Aplica restrições de capacidade interna do protocolo, herança de `local`
      em `direct4`/`direct6`, ou fórmula determinística de `tunnel_id` com
-     suporte a override manual CIDR conforme seção 6.4.
+     suporte a override manual CIDR conforme seção 6.4;
+   - Resolve `ospfv2` (padrão `true`), `ospfv3` (padrão `true`) e `bgp` (padrão
+     `false`), impondo `false` quando `kind == "mcast"` ou quando a respectiva
+     família IP interna estiver ausente (seção 6.2).
 8. **`path_mtu`, `overhead`, `mtu`, `ttl` e `keepalive`:**
    - Calcula `path_mtu` e `overhead` exato a partir de `type` e `params`
      resolvidos (seção 4.2);
@@ -859,7 +896,7 @@ A resolução de cada arquivo válido **DEVE** ocorrer exatamente nesta ordem:
 ## 8. Estrutura JSON resultante
 
 A coleção carregada de `/etc/railapp/tunnels/` **DEVE** ser representada por um
-**objeto JSON** indexado por `name`, onde cada valor possui todas as **62
+**objeto JSON** indexado por `name`, onde cada valor possui todas as **65
 propriedades de raiz**:
 
 ```json
@@ -884,6 +921,9 @@ propriedades de raiz**:
     "ttl": 0,
     "df": "unset",
     "keepalive": 15,
+    "ospfv2": true,
+    "ospfv3": true,
+    "bgp": false,
     "a_srvid": "001",
     "a_slot": "a",
     "a_crid": "",
@@ -1226,6 +1266,9 @@ members=001a,002a,003a
     "ttl": 64,
     "df": "unset",
     "keepalive": 0,
+    "ospfv2": true,
+    "ospfv3": true,
+    "bgp": false,
     "a_srvid": "001",
     "a_slot": "a",
     "a_crid": "60c0ffeec0ffeec0ffeec0ffeec0ffee",
@@ -1295,6 +1338,9 @@ members=001a,002a,003a
     "ttl": 0,
     "df": "unset",
     "keepalive": 0,
+    "ospfv2": true,
+    "ospfv3": false,
+    "bgp": false,
     "a_srvid": "001",
     "a_slot": "a",
     "a_crid": "60c0ffeec0ffeec0ffeec0ffeec0ffee",
@@ -1359,6 +1405,9 @@ members=001a,002a,003a
     "ttl": 64,
     "df": "unset",
     "keepalive": 0,
+    "ospfv2": false,
+    "ospfv3": false,
+    "bgp": false,
     "a_srvid": "",
     "a_slot": "",
     "a_crid": "",
@@ -1431,6 +1480,9 @@ members=001a,002a,003a
     "ttl": 0,
     "df": "unset",
     "keepalive": 15,
+    "ospfv2": true,
+    "ospfv3": true,
+    "bgp": false,
     "a_srvid": "001",
     "a_slot": "a",
     "a_crid": "60c0ffeec0ffeec0ffeec0ffeec0ffee",
