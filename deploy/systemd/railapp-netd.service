@@ -1,0 +1,35 @@
+[Unit]
+Description=RailApp Linux Network and Tunnel Provisioner Daemon (netd)
+Documentation=https://github.com/patrickbrandao/go-loghub-ident
+After=network-online.target railapp-kvsync.service
+Wants=network-online.target
+ConditionPathExists=/etc/machine-id
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+StateDirectory=railapp/netd
+RuntimeDirectory=railapp
+ConfigurationDirectory=railapp
+
+Environment="DATADIR=/var/lib/railapp/netd"
+Environment="WORKSPACE=railapp"
+Environment="AGENT_NAME=railapp-netd"
+EnvironmentFile=-/etc/default/railapp-netd
+
+ExecStart=/usr/local/bin/railapp-netd
+ExecReload=/bin/kill -HUP $MAINPID
+
+Restart=always
+RestartSec=2s
+RestartPreventExitStatus=100 102 103 104 105 106 107 108 109 111 112 113 114
+TimeoutStopSec=15s
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=railapp-netd
+
+[Install]
+WantedBy=multi-user.target

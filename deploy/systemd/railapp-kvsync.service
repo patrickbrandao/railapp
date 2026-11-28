@@ -1,0 +1,36 @@
+[Unit]
+Description=RailApp Distributed Key-Value Sync and Mesh Orchestrator (kvsync)
+Documentation=https://github.com/patrickbrandao/go-loghub-ident
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/machine-id
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+StateDirectory=railapp/kvsync
+RuntimeDirectory=railapp
+ConfigurationDirectory=railapp
+
+Environment="DATADIR=/var/lib/railapp/kvsync"
+Environment="WORKSPACE=railapp"
+Environment="AGENT_NAME=railapp-kvsync"
+Environment="LISTEN_ADDR=:48100"
+EnvironmentFile=-/etc/default/railapp-kvsync
+
+ExecStart=/usr/local/bin/railapp-kvsync
+ExecReload=/bin/kill -HUP $MAINPID
+
+Restart=always
+RestartSec=2s
+RestartPreventExitStatus=100 102 103 104 105 106 107 108 109 111 112 113 114
+TimeoutStopSec=15s
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=railapp-kvsync
+
+[Install]
+WantedBy=multi-user.target
