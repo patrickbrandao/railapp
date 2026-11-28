@@ -432,22 +432,56 @@ func (o *Orchestrator) planAndApplyAutoMeshLocked() ([]tunnels.Tunnel, error) {
 	if err != nil {
 		return nil, err
 	}
-	planned, err := PlanAutoMesh(allSrvs, vlinksBySrv, existingTuns)
+
+	// Regrava chaves existentes cujo esquema JSON no kvsync esteja desatualizado (ex.: migração v0.2 -> v0.3 com 65 chaves)
+	var updated []tunnels.Tunnel
+	tItems, _, err := o.engine.Store().ListKeys(o.cfg.Workspace, kvsync.KeysQuery{
+		Prefix:          "tunnels/",
+		IncludeDeleted:  false,
+		IncludeEnvelope: true,
+	})
 	if err != nil {
 		return nil, err
 	}
+	sort.Slice(tItems, func(i, j int) bool { return tItems[i].Key < tItems[j].Key })
+	for _, it := range tItems {
+		name := strings.TrimPrefix(it.Key, "tunnels/")
+		tun, ok := existingTuns[name]
+		if !ok {
+			continue
+		}
+		canonBytes, mErr := json.Marshal(tun)
+		if mErr != nil {
+			continue
+		}
+		var env kvsync.Envelope
+		if json.Unmarshal(it.Envelope, &env) == nil && bytes.Equal(bytes.TrimSpace(env.Payload.Value), canonBytes) {
+			continue
+		}
+		if _, _, pErr := o.engine.PutLocal(o.cfg.Workspace, "tunnels/"+tun.Name, "kvsync.tunnel", 1, 0, tun); pErr != nil {
+			return updated, pErr
+		}
+		o.cfg.Logf("auto-mesh upgraded tunnel schema %s (id=%d, ospfv2=%t, ospfv3=%t, bgp=%t)", tun.Name, tun.TunnelID, tun.OSPFv2, tun.OSPFv3, tun.BGP)
+		updated = append(updated, tun)
+	}
+
+	planned, err := PlanAutoMesh(allSrvs, vlinksBySrv, existingTuns)
+	if err != nil {
+		return updated, err
+	}
 	for _, tun := range planned {
 		if _, _, err := o.engine.PutLocal(o.cfg.Workspace, "tunnels/"+tun.Name, "kvsync.tunnel", 1, 0, tun); err != nil {
-			return planned, err
+			return append(updated, planned...), err
 		}
 		o.cfg.Logf("auto-mesh published tunnel %s (id=%d, mtu=%d)", tun.Name, tun.TunnelID, tun.MTU)
 	}
-	if len(planned) > 0 {
+	out := append(updated, planned...)
+	if len(out) > 0 {
 		if mySrv, _, err := o.materializeServersLocked(); err == nil && mySrv.SRVID != "" {
 			_ = o.materializeTunnelsLocked(mySrv.SRVID)
 		}
 	}
-	return planned, nil
+	return out, nil
 }
 
 func (o *Orchestrator) collectMeshStateLocked() (
@@ -856,7 +890,11 @@ func decodeTunnelFromKeyItem(it kvsync.KeyItem, name string) (tunnels.Tunnel, bo
 	if err := json.Unmarshal(it.Envelope, &env); err != nil {
 		return tunnels.Tunnel{}, false
 	}
-	var tun tunnels.Tunnel
+	tun := tunnels.Tunnel{
+		OSPFv2: true,
+		OSPFv3: true,
+		BGP:    false,
+	}
 	if err := json.Unmarshal(env.Payload.Value, &tun); err != nil {
 		return tunnels.Tunnel{}, false
 	}

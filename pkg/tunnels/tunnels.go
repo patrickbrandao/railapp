@@ -95,7 +95,7 @@ func PrefixForType(ttype string) (string, bool) {
 	return s.Prefix, true
 }
 
-// Tunnel representa exatamente as 62 propriedades de raiz do manifesto de túnel (sem null).
+// Tunnel representa exatamente as 65 propriedades de raiz do manifesto de túnel (sem null).
 type Tunnel struct {
 	Name        string         `json:"name"`
 	UUID        string         `json:"uuid"`
@@ -116,6 +116,9 @@ type Tunnel struct {
 	TTL         int            `json:"ttl"`
 	DF          string         `json:"df"`
 	Keepalive   int            `json:"keepalive"`
+	OSPFv2      bool           `json:"ospfv2"`
+	OSPFv3      bool           `json:"ospfv3"`
+	BGP         bool           `json:"bgp"`
 	ASRVID      string         `json:"a_srvid"`
 	ASlot       string         `json:"a_slot"`
 	ACRID       string         `json:"a_crid"`
@@ -981,6 +984,75 @@ func ParseTunnel(filename, name string, data []byte, persistUUID bool, warn ini.
 		}
 	}
 
+	// Flags de roteamento dinâmico (ospfv2, ospfv3, bgp — seção 6.2 e passo 7 da seção 7)
+	ospfv2, declV2True, lineV2 := true, false, 0
+	for _, e := range doc.Values("ospfv2") {
+		if b, ok := ini.ParseBoolINI(e.Value); ok {
+			ospfv2 = b
+			declV2True = b
+			lineV2 = e.Line
+		} else if warn != nil {
+			warn(filename, e.Line, "ospfv2", fmt.Sprintf("invalid boolean %q", e.Value))
+		}
+	}
+	ospfv3, declV3True, lineV3 := true, false, 0
+	for _, e := range doc.Values("ospfv3") {
+		if b, ok := ini.ParseBoolINI(e.Value); ok {
+			ospfv3 = b
+			declV3True = b
+			lineV3 = e.Line
+		} else if warn != nil {
+			warn(filename, e.Line, "ospfv3", fmt.Sprintf("invalid boolean %q", e.Value))
+		}
+	}
+	bgp, declBGPTrue, lineBGP := false, false, 0
+	for _, e := range doc.Values("bgp") {
+		if b, ok := ini.ParseBoolINI(e.Value); ok {
+			bgp = b
+			declBGPTrue = b
+			lineBGP = e.Line
+		} else if warn != nil {
+			warn(filename, e.Line, "bgp", fmt.Sprintf("invalid boolean %q", e.Value))
+		}
+	}
+
+	hasInnerV4 := t.AIPv4 != "" && t.BIPv4 != ""
+	hasInnerV6 := (t.AIPv6 != "" && t.BIPv6 != "") || (t.ALLv6 != "" && t.BLLv6 != "")
+	if t.Kind == "mcast" {
+		if declV2True && warn != nil {
+			warn(filename, lineV2, "ospfv2", "ospfv2 forced to false on mcast tunnel")
+		}
+		if declV3True && warn != nil {
+			warn(filename, lineV3, "ospfv3", "ospfv3 forced to false on mcast tunnel")
+		}
+		if declBGPTrue && warn != nil {
+			warn(filename, lineBGP, "bgp", "bgp forced to false on mcast tunnel")
+		}
+		ospfv2, ospfv3, bgp = false, false, false
+	} else {
+		if !hasInnerV4 {
+			if declV2True && warn != nil {
+				warn(filename, lineV2, "ospfv2", "ospfv2 forced to false because tunnel lacks inner IPv4 addressing")
+			}
+			ospfv2 = false
+		}
+		if !hasInnerV6 {
+			if declV3True && warn != nil {
+				warn(filename, lineV3, "ospfv3", "ospfv3 forced to false because tunnel lacks inner IPv6 addressing")
+			}
+			ospfv3 = false
+		}
+		if !hasInnerV4 && !hasInnerV6 {
+			if declBGPTrue && warn != nil {
+				warn(filename, lineBGP, "bgp", "bgp forced to false because tunnel lacks inner IP addressing")
+			}
+			bgp = false
+		}
+	}
+	t.OSPFv2 = ospfv2
+	t.OSPFv3 = ospfv3
+	t.BGP = bgp
+
 	// Passo 8: path_mtu, overhead, mtu, ttl, keepalive
 	if t.Kind == "p2p" {
 		if t.AMTU < t.BMTU {
@@ -1187,6 +1259,9 @@ func FormatINI(t Tunnel) []byte {
 	fmt.Fprintf(&b, "ttl=%d\n", t.TTL)
 	fmt.Fprintf(&b, "df=%s\n", t.DF)
 	fmt.Fprintf(&b, "keepalive=%d\n", t.Keepalive)
+	fmt.Fprintf(&b, "ospfv2=%t\n", t.OSPFv2)
+	fmt.Fprintf(&b, "ospfv3=%t\n", t.OSPFv3)
+	fmt.Fprintf(&b, "bgp=%t\n", t.BGP)
 
 	if t.Kind == "p2p" {
 		fmt.Fprintf(&b, "a_crid=%s\n", t.ACRID)
