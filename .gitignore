@@ -1,0 +1,13 @@
+# Ambiente de producao (nao versionar)
+specs/cloud-*.md
+
+# Sistema operacional
+.DS_Store
+
+# Pasta de tarefas
+tasks/
+
+# Temporario e binarios compilados
+tmp/
+bin/
+dist/
