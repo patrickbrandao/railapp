@@ -487,10 +487,13 @@ de roteamento do kernel (FIB) a partir do OSPF:
      `ip ospf area 0.0.0.0` ou `ipv6 ospf6 area 0.0.0.0` diretamente na
      interface `lo` de modo irrestrito (o que anunciaria todos os IPs secundários
      públicos de `lo` no Router-LSA/Intra-Area-Prefix-LSA!). Em vez disso:
-     - No OSPFv2, `lo4/32` entra por `network <lo4>/32 area 0.0.0.0` com
+     - No OSPFv2 (como o `ospfd` do FRR ignora `169.254.0.0/16` RFC 3927 em
+       `redistribute connected` e veda misturar `network ... area` com
+       `ip ospf area` por interface), `lo4/32` **DEVE** entrar via
+       `interface lo` com `ip ospf area 0.0.0.0 <lo4>` combinado a
        `passive-interface default` (que no FRR seleciona **apenas** o endereço
-       exato `<lo4>/32`) **ou** via redistribuição conectada estritamente
-       filtrada;
+       exato `<lo4>/32` como *Stub Network* intra-área no Router-LSA, sem expor
+       `127.0.0.1/8` nem IPs secundários de `lo`);
      - No OSPFv3 (que no FRR ativa por interface inteira e não por comando
        `network`), `lo6/128` **DEVE** ser injetado via `redistribute connected route-map RAILAPP_OSPF6_EXPORT`
        (filtrando exatamente `<lo6>/128`), mantendo a interface `lo` fora de

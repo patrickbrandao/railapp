@@ -126,7 +126,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ---
 
 ### 3.6 [`./specs/kvmesh.md`](./specs/kvmesh.md) — Orquestração `kvmesh`, *auto-mesh* e provisionador Linux MVP
-- **Versão atual:** `0.1`
+- **Versão atual:** `0.2`
 - **Escopo e conteúdo:**
   - Porta padrão TCP `48100` (HTTP/WS aberto na fase v1; endurecimento criptográfico do transporte previsto para fase futura).
   - Regras de topologia por `role` (`core` full-mesh com iniciação pelo menor `srvid`, `edge` → `core`, `satellite` → até `5` `edge` com fallback para `core`) usando `server.address`.

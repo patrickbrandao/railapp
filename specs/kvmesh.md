@@ -1,7 +1,7 @@
 # kvmesh — Orquestração de malha kvsync, replicação de manifestos e provisionamento MVP
 
 > Especificação da topologia de sincronia `kvsync` por `role`, descoberta de pares via `server.address`, convenção de chaves de `vlinks` e `tunnels`, materialização contínua em `/etc/railapp/`, planejador *auto-mesh* Fase 1 e provisionador Linux (`railapp-netd`).
-> Versão do documento: **0.1** · Data: 2026-11-28
+> Versão do documento: **0.2** · Data: 2026-11-28
 >
 > Este documento integra `./specs/go-standard.md`, `./specs/kvsync.md`, `./specs/servers.md`, `./specs/vlinks.md` e `./specs/tunnels.md` em um ciclo contínuo de desenvolvimento e operação em produção.
 
@@ -188,7 +188,7 @@ kernel Linux a partir de `/etc/railapp/server.ini` e `/etc/railapp/tunnels/*.ini
 
 ## 7. Unidades `systemd` e ciclo de boot automático
 
-Cada servidor Linux da malha executa duas unidades `systemd` (seguindo
+Cada servidor Linux da malha executa três unidades `systemd` do RailApp (seguindo
 `./specs/go-standard.md` seção 5):
 
 1. **`railapp-kvsync.service`** (`/usr/local/bin/railapp-kvsync`):
@@ -200,13 +200,20 @@ Cada servidor Linux da malha executa duas unidades `systemd` (seguindo
    - `After=network-online.target railapp-kvsync.service`, `User=root`;
    - `StateDirectory=railapp/netd`, `Environment="DATADIR=/var/lib/railapp/netd"`;
    - Reconcilia loopbacks `lo4`/`lo6` e túneis elegíveis no kernel Linux.
+3. **`railapp-ospf.service`** (`/usr/local/bin/railapp-ospf`, especificado em `./specs/ospf.md`):
+   - `After=network-online.target railapp-kvsync.service railapp-netd.service frr.service`, `User=root`;
+   - `StateDirectory=railapp/ospf`, `Environment="DATADIR=/var/lib/railapp/ospf"`;
+   - Executa a sondagem ativa unidirecional 3-way (UDP `48101`), reconcilia
+     OSPFv2/OSPFv3 + BFD sobre FRRouting e aplica a dupla barreira anti-loop.
 
 ---
 
-## 8. Evoluções planejadas (Fase 2)
+## 8. Evoluções planejadas (Fase 2+)
 
-- **Roteamento dinâmico:** provisionamento de OSPFv2, OSPFv3, Babel, BGP
-  (quando `server.asn > 0`, usando `lo4` como `router-id`) e BFD sobre os túneis.
-- **Telemetria / Beacon:** medição ativa de latência e perda para custo dinâmico.
+> *Nota: O roteamento dinâmico OSPFv2/OSPFv3 + BFD e a telemetria ativa de latência unidirecional já estão especificados e entregues em [`./specs/ospf.md`](./ospf.md).*
+
+- **Roteamento BGP e Babel:** provisionamento de BGP (quando `server.asn > 0` e/ou
+  `tunnel.bgp == true`, usando `lo4` como `router-id`), Babel e políticas de
+  compartilhamento de faixas adicionais de *workloads*.
 - **Segurança de transporte `kvsync`/`kvmesh`:** mTLS/TLS obrigatório e rotação
   de credenciais do cluster.
