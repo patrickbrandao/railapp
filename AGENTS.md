@@ -136,7 +136,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ---
 
 ### 3.7 [`./specs/ospf.md`](./specs/ospf.md) — Roteamento dinâmico OSPFv2/OSPFv3 por latência unidirecional e política anti-loop
-- **Versão atual:** `0.1`
+- **Versão atual:** `0.2`
 - **Caminhos locais governados:** `/etc/railapp/ospf.ini` (opcional, *zero-config*), `/run/railapp/ospf-state.json` e configuração gerenciada do FRRouting (`/etc/frr/`).
 - **Escopo e conteúdo:**
   - **Fórmula determinística de custo OSPF:** `clamp(floor(lat_us * 256 / 1000), 1, 65534)` (`1 ms = 256` pontos), reservando `65535` (RFC 6987 *Max-Metric*) para *cold-start*, falha consecutiva de sondas e manutenção (`overload`).

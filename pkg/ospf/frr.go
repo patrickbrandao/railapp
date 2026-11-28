@@ -424,8 +424,13 @@ func RenderFRRConf(
 	b.WriteString("ipv6 protocol ospf6 route-map RAILAPP_ZEBRA_OSPF6_IN\n")
 	b.WriteString("!\n")
 
-	// --- Interfaces de túnel OSPF (lo NUNCA entra aqui — §7.1 item 2) ---
+	// --- Interfaces OSPF (lo entra APENAS com ip ospf area 0.0.0.0 <lo4> por endereço exato; NUNCA em ospf6 — §7.1 item 2) ---
 	b.WriteString("! --- INTERFACES DE TUNEL OSPF ---\n")
+	if cfg.OSPFv2 && localSrv.Lo4 != "" {
+		b.WriteString("interface lo\n")
+		fmt.Fprintf(&b, " ip ospf area 0.0.0.0 %s\n", localSrv.Lo4)
+		b.WriteString("exit\n")
+	}
 	for _, ic := range ifaces {
 		if ic.IfaceName == "lo" {
 			continue
@@ -445,6 +450,7 @@ func RenderFRRConf(
 			fmt.Fprintf(&b, " ip ospf dead-interval %d\n", cfg.DeadInterval)
 			fmt.Fprintf(&b, " ip ospf cost %d\n", cost)
 			if cfg.BFD {
+				b.WriteString(" ip ospf bfd\n")
 				b.WriteString(" ip ospf bfd profile railapp-fast\n")
 			}
 		}

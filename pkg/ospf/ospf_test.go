@@ -459,7 +459,8 @@ func TestFRRRenderGoldenSection10And7CloudNodes(t *testing.T) {
 		"route-map RAILAPP_OSPF6_EXPORT permit 20\n match ipv6 address prefix-list RAILAPP_EXPORT_V6\n set metric 1\n set metric-type type-1\n",
 		"ip protocol ospf route-map RAILAPP_ZEBRA_OSPF4_IN\n",
 		"ipv6 protocol ospf6 route-map RAILAPP_ZEBRA_OSPF6_IN\n",
-		"interface wge-001a-002a\n ip ospf area 0.0.0.0\n ip ospf network point-to-point\n ip ospf hello-interval 5\n ip ospf dead-interval 20\n ip ospf cost 3276\n ip ospf bfd profile railapp-fast\n ipv6 ospf6 area 0.0.0.0\n ipv6 ospf6 network point-to-point\n ipv6 ospf6 hello-interval 5\n ipv6 ospf6 dead-interval 20\n ipv6 ospf6 cost 3276\n ipv6 ospf6 bfd profile railapp-fast\nexit\n",
+		"interface lo\n ip ospf area 0.0.0.0 169.254.252.1\nexit\n",
+		"interface wge-001a-002a\n ip ospf area 0.0.0.0\n ip ospf network point-to-point\n ip ospf hello-interval 5\n ip ospf dead-interval 20\n ip ospf cost 3276\n ip ospf bfd\n ip ospf bfd profile railapp-fast\n ipv6 ospf6 area 0.0.0.0\n ipv6 ospf6 network point-to-point\n ipv6 ospf6 hello-interval 5\n ipv6 ospf6 dead-interval 20\n ipv6 ospf6 cost 3276\n ipv6 ospf6 bfd profile railapp-fast\nexit\n",
 		"interface wge-001a-003a\n ip ospf area 0.0.0.0\n ip ospf network point-to-point\n ip ospf hello-interval 5\n ip ospf dead-interval 20\n ip ospf cost 65535\n",
 		"router ospf\n ospf router-id 169.254.252.1\n passive-interface default\n no passive-interface wge-001a-002a\n",
 		" max-metric router-lsa on-startup 15\n redistribute connected metric-type 1 metric 1 route-map RAILAPP_OSPF4_EXPORT\n",
@@ -470,8 +471,11 @@ func TestFRRRenderGoldenSection10And7CloudNodes(t *testing.T) {
 			t.Fatalf("rendered frr.conf missing required block %q:\n%s", sub, conf)
 		}
 	}
-	if strings.Contains(conf, "interface lo\n") || strings.Contains(conf, "interface eth0\n") {
-		t.Fatalf("SECURITY VIOLATION: lo or eth0 must NEVER appear as OSPF interface in frr.conf:\n%s", conf)
+	if strings.Contains(conf, "interface eth0\n") ||
+		strings.Contains(conf, "no passive-interface lo\n") ||
+		strings.Contains(conf, "interface lo\n ip ospf area 0.0.0.0\n") ||
+		strings.Contains(conf, "interface lo\n ipv6 ospf6") {
+		t.Fatalf("SECURITY VIOLATION: eth0 or unrestricted lo OSPF must NEVER appear in frr.conf:\n%s", conf)
 	}
 
 	// Verifica determinismo idêntico em renderizações repetidas

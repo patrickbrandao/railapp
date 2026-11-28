@@ -1,7 +1,7 @@
 # ospf — Roteamento dinâmico OSPFv2/OSPFv3 por latência unidirecional e política anti-loop
 
 > Especificação normativa do cálculo de custo OSPF baseado em latência, do protocolo de sondagem *ping-pong* 3-way unidirecional, da filtragem estatística e histerese, da configuração OSPFv2/OSPFv3 + BFD sobre FRRouting (`frr`), da política estrita de rotas permitidas e do bloqueio anti-recursão de sub-redes de *underlay*.
-> Versão do documento: **0.1** · Data: 2026-11-28
+> Versão do documento: **0.2** · Data: 2026-11-28
 >
 > Este documento integra-se sobre `./specs/go-standard.md`, `./specs/servers.md`, `./specs/vlinks.md`, `./specs/tunnels.md` e `./specs/kvmesh.md`. Governa o daemon `./apps/railapp-ospf/`, os subcomandos `railappctl ospf` e a geração declarativa de configuração para o FRRouting (`zebra`, `ospfd`, `ospf6d` e `bfdd`).
 
@@ -456,7 +456,7 @@ As mesmas três condições (trocando `ospfv2` por `ospfv3` e `direct4` por
 | **OSPF `hello-interval`** | `5` segundos | Padrão nas interfaces OSPF (configurável em `ospf.ini`). |
 | **OSPF `dead-interval`** | `20` segundos | `4 × hello-interval` (configurável em `ospf.ini`). |
 | **Verificação de MTU** | **Ativa** *(sem `mtu-ignore`)* | Como `tunnels.md` garante `mtu` simétrico nas duas pontas, manter a checagem nativa de MTU no DBD previne *blackholes* silenciosos por divergência de configuração. |
-| **BFD (`bfdd`)** | **Habilitado por padrão** | `ip ospf bfd profile railapp-fast` e `ipv6 ospf6 bfd profile railapp-fast`. |
+| **BFD (`bfdd`)** | **Habilitado por padrão** | `ip ospf bfd` + `ip ospf bfd profile railapp-fast` e `ipv6 ospf6 bfd profile railapp-fast`. |
 | **Perfil BFD `railapp-fast`** | `300 ms × 3` (`~0,9s`) | `transmit-interval 300`, `receive-interval 300`, `detect-multiplier 3` (`echo-mode` desativado para compatibilidade universal em túneis L3). |
 
 ---
@@ -849,12 +849,16 @@ ip protocol ospf route-map RAILAPP_ZEBRA_OSPF4_IN
 ipv6 protocol ospf6 route-map RAILAPP_ZEBRA_OSPF6_IN
 !
 ! --- INTERFACES DE TUNEL OSPF ---
+interface lo
+ ip ospf area 0.0.0.0 169.254.252.1
+exit
 interface wge-001a-002a
  ip ospf area 0.0.0.0
  ip ospf network point-to-point
  ip ospf hello-interval 5
  ip ospf dead-interval 20
  ip ospf cost 3276
+ ip ospf bfd
  ip ospf bfd profile railapp-fast
  ipv6 ospf6 area 0.0.0.0
  ipv6 ospf6 network point-to-point
