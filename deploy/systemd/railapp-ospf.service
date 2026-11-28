@@ -1,0 +1,35 @@
+[Unit]
+Description=RailApp Latency-Based OSPF & BFD Controller (railapp-ospf)
+Documentation=https://github.com/patrickbrandao/go-loghub-ident
+After=network-online.target railapp-kvsync.service railapp-netd.service frr.service
+Wants=network-online.target frr.service
+ConditionPathExists=/etc/machine-id
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+StateDirectory=railapp/ospf
+RuntimeDirectory=railapp
+ConfigurationDirectory=railapp
+
+Environment="DATADIR=/var/lib/railapp/ospf"
+Environment="WORKSPACE=railapp"
+Environment="AGENT_NAME=railapp-ospf"
+EnvironmentFile=-/etc/default/railapp-ospf
+
+ExecStart=/usr/local/bin/railapp-ospf
+ExecReload=/bin/kill -HUP $MAINPID
+
+Restart=always
+RestartSec=2s
+RestartPreventExitStatus=100 102 103 104 105 106 107 108 109 111 112 113 114
+TimeoutStopSec=15s
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=railapp-ospf
+
+[Install]
+WantedBy=multi-user.target

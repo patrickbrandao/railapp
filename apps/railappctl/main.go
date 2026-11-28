@@ -81,6 +81,8 @@ func main() {
 		err = runStatusCmd(apiBase, etcDir, machineIDFile)
 	case "peers":
 		err = runPeersCmd(apiBase)
+	case "ospf":
+		err = runOSPFCmd(args, etcDir, machineIDFile)
 	case "help", "-h", "--help":
 		printUsage()
 		return
@@ -107,6 +109,10 @@ Commands:
   validate                          Validate /etc/machine-id and all manifests in /etc/railapp/
   status                            Display local server, kvsync hash, manifest counts and streams
   peers                             Display kvsync peers and runtime WebSocket connection status
+  ospf status [--pretty]            Display runtime OSPF state, clock sync and tunnel latency costs
+  ospf neighbors [--pretty]         Query OSPFv2, OSPFv3 and BFD neighbors from FRR
+  ospf routes                       List installed OSPF routes and verify zero underlay leaks
+  ospf render                       Render managed /etc/frr/frr.conf to stdout (dry-run)
 `)
 }
 
