@@ -128,20 +128,46 @@ export function MapView({ servers = [], tunnels = [], onOpen }) {
   const zoomBy = (factor) => behavior.current && animate().call(behavior.current.scaleBy, factor);
   const showWorld = () => behavior.current && animate().call(behavior.current.transform, zoomIdentity);
 
-  /** Enquadra um conjunto de pontos (coordenadas do mapa sem zoom). */
+  /**
+   * Enquadra um conjunto de pontos (coordenadas do mapa sem zoom). A margem é
+   * maior à direita (rótulos) e embaixo (legenda e controles), para nenhum
+   * servidor ficar fora do quadro ou coberto.
+   */
   const fit = useCallback(
-    (items, cap = 48) => {
-      if (!behavior.current || !items.length) return;
+    (items, { animate: smooth = true, cap = 48 } = {}) => {
+      if (!behavior.current || !items.length || !w || !h) return;
       const xs = items.map((p) => p.xy[0]);
       const ys = items.map((p) => p.xy[1]);
       const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      const pad = Math.min(120, w / 4, h / 4);
-      const k = Math.max(1, Math.min(cap, (w - 2 * pad) / Math.max(x1 - x0, 1e-6), (h - 2 * pad) / Math.max(y1 - y0, 1e-6)));
-      const to = zoomIdentity.translate(w / 2, h / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-      select(svg.current).transition().duration(450).call(behavior.current.transform, to);
+      const shrink = (px, size) => Math.min(px, size * 0.2);
+      const pad = { top: shrink(56, h), bottom: shrink(84, h), left: shrink(72, w), right: shrink(150, w) };
+      const boxW = w - pad.left - pad.right;
+      const boxH = h - pad.top - pad.bottom;
+      const k = Math.max(1, Math.min(cap, boxW / Math.max(x1 - x0, 1e-6), boxH / Math.max(y1 - y0, 1e-6)));
+      const cx0 = pad.left + boxW / 2;
+      const cy0 = pad.top + boxH / 2;
+      const to = zoomIdentity.translate(cx0, cy0).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+      const node = select(svg.current);
+      (smooth ? node.transition().duration(450) : node).call(behavior.current.transform, to);
     },
     [w, h],
   );
+
+  // Enquadramento padrão: o espaço ocupado pelos servidores. Refaz ao abrir, ao
+  // mudar o tamanho do quadro e quando entra, sai ou muda de lugar um servidor
+  // (a telemetria que chega a cada 15s não mexe no zoom do usuário).
+  const pointsRef = useRef(points);
+  pointsRef.current = points;
+  const fitted = useRef(false);
+  const fitKey = points
+    .map((p) => `${p.id}@${p.sv.server.gps}`)
+    .sort()
+    .join('|');
+  useEffect(() => {
+    if (!fitKey) return;
+    fit(pointsRef.current, { animate: fitted.current });
+    fitted.current = true;
+  }, [fit, fitKey]);
 
   // Atalho "f" enquadra os servidores.
   useEffect(() => {
