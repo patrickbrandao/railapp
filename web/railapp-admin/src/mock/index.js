@@ -21,6 +21,17 @@ const crid = (id) => hex(0x9e3779b1 * id, 8).slice(-8).repeat(4);
 const lo4 = (id) => `169.254.${252 + Math.floor(id / 256)}.${id % 256}`;
 const lo6 = (id) => `fd00:169:254:255::${id.toString(16)}`;
 
+/** Posição de cada servidor simulado ("lat,lon"), nas cidades que os nomes sugerem. */
+const GPS = {
+  1: '-23.550520,-46.633308',
+  2: '-22.906847,-43.172897',
+  3: '25.761681,-80.191788',
+  4: '-30.034647,-51.217658',
+  5: '-8.047562,-34.876964',
+  6: '50.110924,8.682127',
+  7: '-23.185708,-46.897806',
+};
+
 function server(id, name, role, pub, extra = {}) {
   const srvid = String(id).padStart(3, '0');
   return {
@@ -37,7 +48,7 @@ function server(id, name, role, pub, extra = {}) {
     asn: 0,
     lo4: lo4(id),
     lo6: lo6(id),
-    gps: `${(-23.5 + id * 0.37).toFixed(6)},${(-46.6 + id * 0.53).toFixed(6)}`,
+    gps: GPS[id] ?? '0.000000,0.000000',
     ...extra,
   };
 }
@@ -380,7 +391,7 @@ function serverViews() {
         collected_at: now(),
         services,
         ospf_state_available: online,
-        ospf_state: { clock_synced: online, clock_esterror_us: 180 + n * 37, overload: !!state.ospf[s.srvid]?.overload },
+        ospf_state: { clock_synced: online && s.srvid !== '004', clock_esterror_us: 180 + n * 37, overload: !!state.ospf[s.srvid]?.overload },
         host: {
           os: 'linux',
           arch: 'amd64',

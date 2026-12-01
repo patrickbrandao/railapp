@@ -1,4 +1,4 @@
-import { Cable, History, LayoutGrid, Moon, Network, RefreshCw, Server, Terminal, Wand2, Workflow } from 'lucide-react';
+import { Cable, History, LayoutGrid, MapPin, Moon, Network, RefreshCw, Server, Terminal, Wand2, Workflow } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from './components/shell/CommandPalette';
 import { Layout } from './components/shell/Layout';
@@ -8,13 +8,14 @@ import { useRoute } from './lib/route';
 import { toggleTheme } from './lib/theme';
 import { CommandsView } from './views/CommandsView';
 import { EventsView } from './views/EventsView';
+import { MapView } from './views/MapView';
 import { OverviewView } from './views/OverviewView';
 import { ServersView } from './views/ServersView';
 import { TopologyView } from './views/TopologyView';
 import { TunnelsView } from './views/TunnelsView';
 import { VLinksView } from './views/VLinksView';
 
-const VIEWS = ['overview', 'topology', 'servers', 'vlinks', 'tunnels', 'events', 'commands'];
+const VIEWS = ['overview', 'map', 'topology', 'servers', 'vlinks', 'tunnels', 'events', 'commands'];
 
 export default function App() {
   const toast = useToast();
@@ -95,6 +96,7 @@ export default function App() {
     () => [
       [
         { id: 'overview', label: 'Visão geral', icon: <LayoutGrid />, shortcut: 'v' },
+        { id: 'map', label: 'Mapa', icon: <MapPin />, shortcut: 'm' },
         { id: 'topology', label: 'Topologia', icon: <Workflow />, shortcut: 'o' },
       ],
       [
@@ -212,12 +214,13 @@ export default function App() {
         local={overview?.local_server}
         alerts={alerts}
         stream={stream}
-        stage={view === 'topology'}
+        stage={view === 'topology' || view === 'map'}
         onPalette={() => setPalette(true)}
         onRefresh={refresh}
         refreshing={refreshing}
       >
         {view === 'overview' && <OverviewView overview={overview} events={events} tunnels={tunnels} {...props} />}
+        {view === 'map' && <MapView servers={servers} tunnels={tunnels} {...props} />}
         {view === 'topology' && <TopologyView topology={topology} tunnels={tunnels} {...props} />}
         {view === 'servers' && <ServersView servers={servers} {...props} />}
         {view === 'vlinks' && <VLinksView vlinks={vlinks} servers={servers} {...props} />}

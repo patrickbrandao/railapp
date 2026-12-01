@@ -620,3 +620,135 @@ table.data th,
 table.data td {
   white-space: nowrap;
 }
+
+/* ---- mapa: o mundo e uma bolinha por servidor, na cor da saúde ---- */
+.rail-hdot,
+.rail-pin {
+  --health: var(--note-good);
+}
+.rail-hdot.fair,
+.rail-pin.fair {
+  --health: var(--accent-soft);
+}
+.rail-hdot.alarm,
+.rail-pin.alarm {
+  --health: var(--note-bad);
+}
+.rail-hdot.bad,
+.rail-pin.bad {
+  --health: var(--note-severe);
+}
+.rail-hdot.offline,
+.rail-pin.offline {
+  --health: #000;
+}
+i.rail-hdot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--health);
+}
+/* O preto some no tema escuro sem um fio em volta. */
+i.rail-hdot.offline {
+  box-shadow: 0 0 0 1px var(--text-muted);
+}
+.rail-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.stage-legend b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.rail-map {
+  background-image: none;
+}
+.rail-map svg {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.rail-map svg:active {
+  cursor: grabbing;
+}
+.rail-map .land {
+  fill: var(--surface-3);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.rail-map .borders {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.rail-pin {
+  cursor: pointer;
+  outline: none;
+}
+.rail-pin .dot {
+  fill: var(--health);
+  stroke: var(--bg-sunken);
+  stroke-width: 2;
+}
+.rail-pin.offline .dot {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+.rail-pin .halo {
+  fill: var(--health);
+  opacity: 0.22;
+}
+.rail-pin.offline .halo {
+  fill: var(--text-muted);
+  opacity: 0;
+}
+.rail-pin:hover .halo,
+.rail-pin:focus-visible .halo,
+.rail-pin.on .halo {
+  opacity: 0.45;
+}
+.rail-pin.on .dot,
+.rail-pin:focus-visible .dot {
+  stroke: var(--text);
+}
+.rail-pin text {
+  fill: var(--text);
+  paint-order: stroke;
+  stroke: var(--bg-sunken);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.rail-pin .nm {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.rail-pin .nm.left {
+  text-anchor: end;
+}
+.rail-reasons {
+  display: grid;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+.rail-reasons li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .rail-map .stage-legend {
+    left: 58px;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+}
