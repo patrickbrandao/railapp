@@ -12,6 +12,7 @@ Group=root
 
 StateDirectory=railapp/ospf
 RuntimeDirectory=railapp
+RuntimeDirectoryPreserve=yes
 ConfigurationDirectory=railapp
 
 Environment="DATADIR=/var/lib/railapp/ospf"

@@ -58,7 +58,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ## 3. Índice Detalhado de `./specs/`
 
 ### 3.1 [`./specs/go-standard.md`](./specs/go-standard.md) — Padrão Go, `systemd` e bibliotecas LogHub
-- **Versão atual:** `0.2`
+- **Versão atual:** `0.3`
 - **Escopo e conteúdo:**
   - **Linguagem exclusiva e layout:** monorepo Go (`>= 1.22`, `go.mod` na raiz, pacotes em `./pkg/` e todos os programas em subpastas de `./apps/`: `railapp-kvsync`, `railapp-netd`, `railapp-ospf`, `railappctl`), compilação estática `CGO_ENABLED=0` com SQLite em Go puro (`modernc.org/sqlite`).
   - **Compatibilidade com [`go-loghub-ident`](https://github.com/patrickbrandao/go-loghub-ident):** chamada única a `lhident.Initialize()` no início de `main()`, mapeamento de `MachineID()` (`crid`), `AgentUUID()` (campo `from` do envelope LogHub), `AgentName()`, `Hostname()`, `Workspace()` (`railapp`) e isolamento de `DATADIR` por serviço.
@@ -136,7 +136,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ---
 
 ### 3.7 [`./specs/ospf.md`](./specs/ospf.md) — Roteamento dinâmico OSPFv2/OSPFv3 por latência unidirecional e política anti-loop
-- **Versão atual:** `0.2`
+- **Versão atual:** `0.3`
 - **Caminhos locais governados:** `/etc/railapp/ospf.ini` (opcional, *zero-config*), `/run/railapp/ospf-state.json` e configuração gerenciada do FRRouting (`/etc/frr/`).
 - **Escopo e conteúdo:**
   - **Fórmula determinística de custo OSPF:** `clamp(floor(lat_us * 256 / 1000), 1, 65534)` (`1 ms = 256` pontos), reservando `65535` (RFC 6987 *Max-Metric*) para *cold-start*, falha consecutiva de sondas e manutenção (`overload`).

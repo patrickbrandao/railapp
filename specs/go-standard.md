@@ -1,7 +1,7 @@
 # go-standard — Padrão de desenvolvimento Go, systemd e bibliotecas LogHub
 
 > Especificação normativa da linguagem de implementação, ciclo de vida sob `systemd` e integração obrigatória com `go-loghub-ident` e `go-loghub-uuidv7`.
-> Versão do documento: **0.2** · Data: 2026-11-28
+> Versão do documento: **0.3** · Data: 2026-12-01
 >
 > Este documento aplica-se transversalmente a todos os binários, daemons e ferramentas de linha de comando desenvolvidos para o ecossistema RailApp.
 
@@ -209,6 +209,13 @@ pacotes de distribuição).
 
 ### 5.2 Modelo canônico de unidade `systemd`
 
+Como os serviços do RailApp compartilham `RuntimeDirectory=railapp`, toda
+unidade que o declare **DEVE** declarar também `RuntimeDirectoryPreserve=yes`.
+Sem isso, o `systemd` apaga `/run/railapp` quando um dos serviços para, o que
+remove o estado em uso pelos demais e pode fazer falhar o início simultâneo de
+outro (`status=233/RUNTIME_DIRECTORY`). Por `/run` ser `tmpfs`, o diretório
+continua sendo descartado no *reboot*.
+
 Exemplo para um serviço `railapp-kvsync.service`:
 
 ```ini
@@ -226,6 +233,7 @@ Group=root
 
 StateDirectory=railapp/kvsync
 RuntimeDirectory=railapp
+RuntimeDirectoryPreserve=yes
 ConfigurationDirectory=railapp
 
 Environment="DATADIR=/var/lib/railapp/kvsync"

@@ -12,6 +12,7 @@ Group=root
 
 StateDirectory=railapp/kvsync
 RuntimeDirectory=railapp
+RuntimeDirectoryPreserve=yes
 ConfigurationDirectory=railapp
 
 Environment="DATADIR=/var/lib/railapp/kvsync"

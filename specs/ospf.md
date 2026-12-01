@@ -1,7 +1,7 @@
 # ospf — Roteamento dinâmico OSPFv2/OSPFv3 por latência unidirecional e política anti-loop
 
 > Especificação normativa do cálculo de custo OSPF baseado em latência, do protocolo de sondagem *ping-pong* 3-way unidirecional, da filtragem estatística e histerese, da configuração OSPFv2/OSPFv3 + BFD sobre FRRouting (`frr`), da política estrita de rotas permitidas e do bloqueio anti-recursão de sub-redes de *underlay*.
-> Versão do documento: **0.2** · Data: 2026-11-28
+> Versão do documento: **0.3** · Data: 2026-12-01
 >
 > Este documento integra-se sobre `./specs/go-standard.md`, `./specs/servers.md`, `./specs/vlinks.md`, `./specs/tunnels.md` e `./specs/kvmesh.md`. Governa o daemon `./apps/railapp-ospf/`, os subcomandos `railappctl ospf` e a geração declarativa de configuração para o FRRouting (`zebra`, `ospfd`, `ospf6d` e `bfdd`).
 
@@ -981,6 +981,7 @@ Group=root
 
 StateDirectory=railapp/ospf
 RuntimeDirectory=railapp
+RuntimeDirectoryPreserve=yes
 ConfigurationDirectory=railapp
 
 Environment="DATADIR=/var/lib/railapp/ospf"
