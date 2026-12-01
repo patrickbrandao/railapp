@@ -1,0 +1,205 @@
+/* ============================================================
+   RAILAPP — tokens de design (os mesmos do console MoneyFlow).
+
+   Chassi #0b0c0f, fundo #111319, cartão #171a22, campo #1b1e26,
+   fio #24262c/#2e3036, azul de ação, verde de estado, texto
+   #f0f1f5 → #838793. O escuro é o tema padrão; o claro é a mesma
+   rampa espelhada. Os neutros têm um leve tom azul-frio (matiz ~225°)
+   e nenhuma cor do console fica na faixa roxa (250°–320°). As classes significam o mesmo nos dois temas
+   e NÃO existe variante `dark:` — quem muda é o token.
+
+   Regra: nenhum componente escreve hex direto, sempre var(--token).
+   Para trocar a cor da marca, mude só o bloco "acento" dos dois
+   temas (veja references/design-tokens.md).
+   ============================================================ */
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* fundos: do chassi ao mais elevado */
+  --bg: #111319;
+  --bg-sunken: #13151c;
+  --bg-elev: #171a22;
+  --bg-chrome: #0b0c0f;
+  --surface-2: #1b1e26;
+  --surface-3: #24262c;
+  --surface-4: #292b32;
+
+  /* fios */
+  --border: rgba(255, 255, 255, 0.07);
+  --border-strong: #2e3036;
+  --grid-dot: #292b31;
+
+  /* texto: todos com AA (4,5:1) sobre o fundo, o cartão e o campo (tarefa 175) */
+  --text: #f0f1f5;
+  --text-dim: #aeb0b4;
+  --text-muted: #9a9ca3;
+  --text-faint: #838793;
+
+  /* acento — a única cor de ação */
+  --accent: #1d5bbf;
+  --accent-hover: #2f6fd6;
+  --accent-soft: #4a88d8;
+  --accent-deep: #1a4a94;
+  --accent-tint: rgba(47, 111, 214, 0.16);
+  --on-accent: #ffffff;
+
+  /* estados: ok, warn, danger e info também são texto (valores, vencidos, avisos): AA no cartão */
+  --ok: #40966d;
+  --ok-tint: rgba(58, 137, 99, 0.16);
+  --warn: #c9922b;
+  --warn-tint: rgba(201, 146, 43, 0.16);
+  --danger: #df5c58;
+  --danger-tint: rgba(215, 50, 45, 0.16);
+  /* valor negativo (formato contábil): vermelho escuro; no tema escuro, um tom que ainda passa AA no fundo */
+  --negative: #e06a63;
+  --info: #4a9aa8;
+  --info-tint: rgba(74, 154, 168, 0.18);
+
+  /* portas/canais do canvas (cor por tipo de ligação) */
+  --port-1: #4a88d8;
+  --port-2: #92a3e8;
+  --port-3: #d8a24f;
+  /* 4–12: cores de categoria (categories.color_slot), mesma luz e saturação de 1–3.
+     As 12 são distintas entre si e nenhuma é roxa (matiz 250°–320°): o 1 é o azul
+     do acento, o 2 é um azul mais claro e menos saturado e o 10 é amarelo. */
+  --port-4: #4fb38a;
+  --port-5: #d8645f;
+  --port-6: #48b5c4;
+  --port-7: #d86a9c;
+  --port-8: #8fae4f;
+  --port-9: #d8834f;
+  --port-10: #d6c45a;
+  --port-11: #b39a6b;
+  --port-12: #8a8f99;
+
+  /* séries dos gráficos (painel de uso, spec 028): ordem fixa validada pelo
+     dataviz (CVD e visão normal entre vizinhos) no cartão escuro; sem roxo.
+     "Outros" é o neutro. */
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-6: #008300;
+  --chart-other: #6e717b;
+
+  /* tipos das anotações (spec 035): informação = o acento; AA (4,5:1) sobre
+     o cartão e o fundo; nenhum na faixa roxa. */
+  --note-info: var(--accent-soft);
+  --note-good: #3fae7a;
+  --note-bad: #e08a3c;
+  --note-severe: #e5564e;
+  --note-reminder: #9a9da6;
+
+  /* anel difuso de foco/hover e a única sombra "de verdade" (flutuantes) */
+  --ring: 0 0 0 4px rgba(255, 255, 255, 0.06);
+  --ring-accent: 0 0 0 3px rgba(47, 111, 214, 0.35);
+  --shadow-float: 0 10px 15px -3px rgba(0, 0, 0, 0.45), 0 4px 6px -4px rgba(0, 0, 0, 0.45);
+  --overlay: rgba(0, 0, 0, 0.72);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f3f4f8;
+  --bg-sunken: #eceef2;
+  --bg-elev: #ffffff;
+  --bg-chrome: #ffffff;
+  --surface-2: #eff1f5;
+  --surface-3: #c4c6cb;
+  --surface-4: #dbdde3;
+
+  --border: rgba(17, 19, 25, 0.08);
+  --border-strong: rgba(17, 19, 25, 0.16);
+  --grid-dot: #d3d5db;
+
+  --text: #111319;
+  --text-dim: #3b3d44;
+  --text-muted: #575a62;
+  --text-faint: #666972;
+
+  --accent: #0b4fb3;
+  --accent-hover: #093f90;
+  --accent-soft: #1557b8;
+  --accent-deep: #0a2a63;
+  --accent-tint: rgba(29, 90, 190, 0.1);
+  --on-accent: #ffffff;
+
+  --ok: #2b7350;
+  --ok-tint: rgba(46, 122, 85, 0.12);
+  --warn: #8e6218;
+  --warn-tint: rgba(168, 116, 28, 0.12);
+  --danger: #c42b27;
+  --danger-tint: rgba(196, 43, 39, 0.1);
+  --negative: #8f1d18;
+  --info: #256f80;
+  --info-tint: rgba(37, 111, 128, 0.12);
+
+  --port-1: #1a5cc0;
+  --port-2: #5e74c9;
+  --port-3: #b47a1c;
+  --port-4: #2e8a63;
+  --port-5: #b8423d;
+  --port-6: #1f8796;
+  --port-7: #b0407a;
+  --port-8: #6a8a2a;
+  --port-9: #b85d1f;
+  --port-10: #9e9010;
+  --port-11: #8c7442;
+  --port-12: #62666f;
+
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-6: #008300;
+  --chart-other: #9a9da5;
+
+  --note-info: var(--accent-soft);
+  --note-good: #2b7a52;
+  --note-bad: #ad4f0c;
+  --note-severe: #c42b27;
+  --note-reminder: #62666f;
+
+  --ring: 0 0 0 4px rgba(17, 19, 25, 0.05);
+  --ring-accent: 0 0 0 3px rgba(29, 90, 190, 0.25);
+  --shadow-float: 0 10px 15px -3px rgba(17, 19, 25, 0.12), 0 4px 6px -4px rgba(17, 19, 25, 0.1);
+  --overlay: rgba(17, 19, 25, 0.45);
+}
+
+/* Tokens expostos ao Tailwind. `inline` faz as utilities emitirem
+   `var(--x)` em vez de congelar o valor do tema padrão. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-sunken: var(--bg-sunken);
+  --color-elev: var(--bg-elev);
+  --color-s2: var(--surface-2);
+  --color-s3: var(--surface-3);
+  --color-s4: var(--surface-4);
+
+  --color-ink: var(--text);
+  --color-dim: var(--text-dim);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-deep: var(--accent-deep);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-control: 6px;
+  --radius-surface: 8px;
+  --radius-node: 12px;
+}

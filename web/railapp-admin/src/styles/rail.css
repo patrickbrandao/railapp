@@ -1,0 +1,622 @@
+/* ============================================================
+   RAILAPP — peças do domínio sobre o console (só tokens).
+   ============================================================ */
+
+/* ---- casca ---- */
+button.sidebar-brand {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+div.sidebar-account {
+  cursor: default;
+}
+div.sidebar-account:hover {
+  background: none;
+}
+.sidebar-account .avatar {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.rail-stream {
+  padding: 0 8px 0 6px;
+}
+.icon-btn.is-spinning svg {
+  animation: spin 0.8s linear infinite;
+}
+.rail-alert-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 9px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--warn);
+}
+.rail-alert-dot.danger {
+  background: var(--danger);
+}
+@media (max-width: 700px) {
+  .rail-stream,
+  .topbar .crumbs span:first-child,
+  .topbar .crumbs svg {
+    display: none;
+  }
+}
+
+/* ---- página de lista: sem título; a barra traz filtros e ações ---- */
+.page {
+  padding-top: 24px;
+}
+.rail-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.rail-bar .tabs {
+  flex: 1 1 260px;
+  margin-bottom: 0;
+}
+.rail-bar .grow,
+.rail-stage-head .grow {
+  flex: 1;
+}
+.field.field-auto {
+  width: auto;
+}
+table.data tr.clickable {
+  cursor: pointer;
+}
+table.data td.mono,
+.kv dd.mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+table.data td.faint {
+  color: var(--text-faint);
+  font-size: 11.5px;
+}
+table.data td button.row-title {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+}
+.rail-clip {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+/* serviços do nó: um selo por daemon */
+.rail-svcs {
+  display: inline-flex;
+  gap: 4px;
+}
+.rail-svc {
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  line-height: 18px;
+  color: var(--text-faint);
+}
+.rail-svc.ok {
+  border-color: transparent;
+  background: var(--ok-tint);
+  color: var(--ok);
+}
+.rail-svc.bad {
+  border-color: transparent;
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+/* feed de eventos da visão geral */
+.rail-feed {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-feed li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.rail-feed li:last-child {
+  border-bottom: 0;
+}
+.rail-feed .key {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.rail-feed time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* executor de comandos: os campos numa linha, o botão no fim */
+.rail-runner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.rail-runner label {
+  flex: 1 1 180px;
+  max-width: 280px;
+}
+
+/* ---- gaveta ---- */
+.drawer.wide {
+  width: min(520px, 100%);
+}
+.rail-dh-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  flex: none;
+}
+.rail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.rail-badges.tight {
+  gap: 4px;
+  margin: 0;
+}
+.drawer .segmented {
+  display: flex;
+  margin-bottom: 16px;
+}
+.drawer .segmented button {
+  flex: 1;
+  justify-content: center;
+}
+.rail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rail-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 14px 0;
+}
+.rail-submit {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}
+.rail-submit .btn-danger {
+  margin-right: auto;
+}
+.rail-code {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--surface-3);
+  border-radius: var(--radius-surface);
+  background: var(--bg-sunken);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rail-route {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.rail-route svg {
+  width: 15px;
+  height: 15px;
+  color: var(--text-faint);
+  flex: none;
+}
+.rail-route small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.rail-hops {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-hops li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--bg-sunken);
+  font-size: 12.5px;
+}
+.rail-hops .hop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.rail-hops .hop svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-faint);
+}
+.rail-hops .via {
+  grid-row: 2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.rail-hops .cost {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-family: var(--font-mono);
+  color: var(--accent-soft);
+}
+
+/* formulários em grade (o mesmo .form-grid do MoneyFlow) */
+.form-grid {
+  display: grid;
+  gap: 14px;
+}
+.form-grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.form-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.form-grid .span-all {
+  grid-column: 1 / -1;
+}
+
+/* ---- palco da topologia ---- */
+.rail-stage-head {
+  padding: 12px 16px;
+}
+.rail-stage-head .segmented button {
+  height: 28px;
+}
+
+/* Nó ao estilo n8n: caixa quadrada, ícone no centro, rótulo abaixo. */
+.n8n-node {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  --tone: var(--accent-soft);
+  transition: opacity 0.15s ease;
+}
+.n8n-node.role-edge {
+  --tone: var(--info);
+}
+.n8n-node.role-satellite {
+  --tone: var(--port-3);
+}
+.n8n-node .box {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 10px;
+  border: 2px solid var(--surface-4);
+  background: var(--bg-elev);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+.n8n-node.origin .box {
+  border-radius: 36px 10px 10px 36px;
+}
+.n8n-node:hover .box {
+  border-color: var(--text-faint);
+  box-shadow: var(--ring);
+}
+.n8n-node.selected .box {
+  border-color: var(--accent-soft);
+  box-shadow: var(--ring-accent);
+}
+.n8n-node.is-warn .box {
+  border-color: color-mix(in srgb, var(--warn) 70%, transparent);
+}
+.n8n-node.is-off .box {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--danger) 70%, transparent);
+}
+.n8n-node .ic {
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.5;
+  color: var(--tone);
+}
+.n8n-node.is-off .ic {
+  color: var(--text-faint);
+}
+.n8n-node .trig {
+  position: absolute;
+  top: 50%;
+  left: -26px;
+  transform: translateY(-50%);
+  color: var(--accent-soft);
+}
+.n8n-node .trig svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+.n8n-node .st {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--ok);
+}
+.n8n-node .st svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.n8n-node.is-warn .st {
+  color: var(--warn);
+}
+.n8n-node.is-off .st {
+  color: var(--danger);
+}
+.n8n-node .cap {
+  position: absolute;
+  top: 104px;
+  left: 50%;
+  width: 200px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+.n8n-node .nm {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.n8n-node .sl {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.n8n-node.dim {
+  opacity: 0.35;
+}
+/* Conectores: os dois principais aparecem; os de apoio só ancoram arestas. */
+.n8n-node .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg-elev);
+  background: var(--text-faint);
+  cursor: default;
+}
+.n8n-node .react-flow__handle.ghost {
+  opacity: 0;
+}
+
+.react-flow__edge-path.n8n-edge {
+  stroke: var(--surface-4);
+  stroke-width: 2;
+  transition: opacity 0.15s ease;
+}
+.react-flow__edge-path.n8n-edge.k-spt {
+  stroke: var(--accent-soft);
+}
+.react-flow__edge-path.n8n-edge.k-up {
+  stroke: color-mix(in srgb, var(--ok) 75%, transparent);
+}
+.react-flow__edge-path.n8n-edge.k-alt,
+.react-flow__edge-path.n8n-edge.k-off {
+  stroke: var(--text-faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  opacity: 0.55;
+}
+.react-flow__edge-path.n8n-edge.k-down {
+  stroke: var(--danger);
+  stroke-dasharray: 5 5;
+}
+.react-flow__edge-path.n8n-edge.on {
+  stroke-width: 3;
+  opacity: 1;
+}
+.react-flow__edge-path.n8n-edge.dim {
+  opacity: 0.15;
+}
+.n8n-edge-label {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--surface-4);
+  background: var(--bg-elev);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  pointer-events: all;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.n8n-edge-label b {
+  font-weight: 500;
+  color: var(--text-faint);
+}
+.n8n-edge-label.k-spt {
+  border-color: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  color: var(--accent-soft);
+}
+.n8n-edge-label.k-down {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  color: var(--danger);
+}
+.n8n-edge-label.on {
+  border-color: var(--accent-soft);
+  color: var(--text);
+}
+.n8n-edge-label.quiet {
+  opacity: 0;
+  pointer-events: none;
+}
+.n8n-edge-label.dim {
+  opacity: 0.2;
+}
+.n8n-edge-label.quiet.dim {
+  opacity: 0;
+}
+
+/* legenda: um traço com a cara da aresta */
+.stage-legend i.rail-legend {
+  width: 18px;
+  height: 0;
+  border-radius: 0;
+  background: none;
+  border-top: 2px solid var(--accent-soft);
+}
+.stage-legend i.rail-legend.alt,
+.stage-legend i.rail-legend.off {
+  border-top: 2px dashed var(--text-faint);
+}
+.stage-legend i.rail-legend.up {
+  border-top-color: var(--ok);
+}
+.stage-legend i.rail-legend.down {
+  border-top: 2px dashed var(--danger);
+}
+
+/* ---- matriz de custos ---- */
+.rail-matrix-wrap {
+  padding: 20px 24px 32px;
+  overflow: auto;
+}
+.rail-matrix {
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 12.5px;
+}
+.rail-matrix th {
+  padding: 4px 10px;
+  font-weight: 500;
+  color: var(--text-dim);
+  text-align: center;
+  white-space: nowrap;
+}
+.rail-matrix tbody th {
+  text-align: right;
+}
+.rail-matrix small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.rail-matrix td {
+  padding: 0;
+  min-width: 104px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--surface-3);
+  background: var(--bg-elev);
+}
+.rail-matrix td.self {
+  border-style: dashed;
+  background: transparent;
+}
+.rail-matrix td button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  text-align: center;
+}
+.rail-matrix td:hover:not(.self) {
+  border-color: var(--text-faint);
+}
+.rail-matrix td.on {
+  border-color: var(--accent-soft);
+  box-shadow: var(--ring-accent);
+}
+.rail-matrix td b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text);
+}
+.rail-matrix td b.lost {
+  color: var(--danger);
+}
+
+/* O palco e as gavetas dele: a gaveta cobre o canvas, não o cabeçalho. */
+.rail-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.row-sub {
+  white-space: nowrap;
+}
+.stat-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+/* As tabelas rolam para o lado em vez de quebrar nomes e endereços. */
+table.data th,
+table.data td {
+  white-space: nowrap;
+}

@@ -11,3 +11,4 @@ tasks/
 tmp/
 bin/
 dist/
+node_modules/

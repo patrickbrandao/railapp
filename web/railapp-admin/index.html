@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>RailApp</title>
+    <script>
+      // Aplica o tema salvo antes da primeira pintura (mesma chave de src/lib/theme.js).
+      (() => {
+        var root = document.documentElement;
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('railapp:theme');
+          if (saved === 'dark' || saved === 'light') theme = saved;
+        } catch (e) {
+          /* storage bloqueado: fica no padrão */
+        }
+        root.setAttribute('data-theme', theme);
+        root.style.colorScheme = theme;
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
