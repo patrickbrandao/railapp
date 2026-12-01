@@ -1,14 +1,49 @@
-# Ambiente de producao (nao versionar)
+# Ambiente de producao do operador (inventario, acessos e politica de deploy): nunca versionar
 specs/cloud-*.md
 
-# Sistema operacional
-.DS_Store
-
-# Pasta de tarefas
+# Pastas de trabalho locais (legado e tarefas)
+tmp/
 tasks/
 
-# Temporario e binarios compilados
-tmp/
+# Binarios compilados localmente
 bin/
 dist/
+/railapp-*
+/railappctl
+*.exe
+*.test
+*.out
+*.o
+*.so
+*.dylib
+*.a
+
+# Dependencias e cache de build
 node_modules/
+.vite/
+*.tsbuildinfo
+coverage/
+coverage.*
+
+# Arquivos temporarios e de editor
+*.tmp
+*.temp
+*.log
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+.DS_Store
+.idea/
+.vscode/
+*.bundle
+
+# Segredos e configuracao local (o .env.mock e publico: so liga os dados simulados)
+.env
+.env.*
+!.env.mock
+*.pem
+*.key
+.claude/settings.local.json
