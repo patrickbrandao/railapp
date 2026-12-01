@@ -63,10 +63,11 @@ func (c Config) TunnelsDir() string    { return filepath.Join(c.EtcDir, "tunnels
 
 // Orchestrator coordena a sincronia de servidores, vlinks, túneis e conexões por role sobre o kvsync.
 type Orchestrator struct {
-	cfg       Config
-	engine    *kvsync.Engine
-	mu        sync.Mutex
-	triggerCh chan struct{}
+	cfg             Config
+	engine          *kvsync.Engine
+	mu              sync.Mutex
+	triggerCh       chan struct{}
+	appliedVLinkVer map[string]string
 }
 
 // NewOrchestrator instancia e conecta o Orchestrator aos eventos do Engine kvsync.
@@ -128,14 +129,20 @@ func (o *Orchestrator) ReconcileOnce() error {
 	}
 
 	if localSrv.ID >= 1 && localSrv.SRVID != "" {
-		if err := o.publishLocalVLinksLocked(localSrv.SRVID); err != nil {
-			o.cfg.Logf("kvmesh publish vlinks error: %v", err)
+		if err := o.syncVLinksBidirectionalLocked(localSrv.SRVID); err != nil {
+			o.cfg.Logf("kvmesh sync vlinks error: %v", err)
 		}
 		if err := o.materializeTunnelsLocked(localSrv.SRVID); err != nil {
 			o.cfg.Logf("kvmesh materialize tunnels error: %v", err)
 		}
+		if err := o.materializeOSPFLocked(localSrv.SRVID); err != nil {
+			o.cfg.Logf("kvmesh materialize ospf error: %v", err)
+		}
 		if err := o.reconcileMeshPeersLocked(localSrv, activeServers); err != nil {
 			o.cfg.Logf("kvmesh reconcile peers error: %v", err)
+		}
+		if err := o.processRemoteCommandsLocked(localSrv.SRVID); err != nil {
+			o.cfg.Logf("kvmesh remote commands error: %v", err)
 		}
 		if o.cfg.AutoMesh && o.isAutoMeshLeader(localSrv, activeServers) {
 			if _, err := o.planAndApplyAutoMeshLocked(); err != nil {

@@ -207,3 +207,32 @@ func LoadConfig(path string, warn ini.WarnFunc) (Config, error) {
 	}
 	return ParseConfig(path, data, warn), nil
 }
+
+// FormatINI serializa Config no formato sectionless canônico de /etc/railapp/ospf.ini.
+func FormatINI(cfg Config) []byte {
+	var b strings.Builder
+	fmt.Fprintf(&b, "status = %s\n", cfg.Status)
+	fmt.Fprintf(&b, "ospfv2 = %t\n", cfg.OSPFv2)
+	fmt.Fprintf(&b, "ospfv3 = %t\n", cfg.OSPFv3)
+	fmt.Fprintf(&b, "bfd = %t\n", cfg.BFD)
+	fmt.Fprintf(&b, "overload = %t\n", cfg.Overload)
+	fmt.Fprintf(&b, "mss_clamp = %t\n", cfg.MSSClamp)
+	fmt.Fprintf(&b, "probe_port = %d\n", cfg.ProbePort)
+	fmt.Fprintf(&b, "probe_interval = %d\n", cfg.ProbeInterval)
+	fmt.Fprintf(&b, "probe_burst = %d\n", cfg.ProbeBurst)
+	fmt.Fprintf(&b, "probe_window = %d\n", cfg.ProbeWindow)
+	fmt.Fprintf(&b, "probe_best_k = %d\n", cfg.ProbeBestK)
+	fmt.Fprintf(&b, "hysteresis_pct = %d\n", cfg.HysteresisPct)
+	fmt.Fprintf(&b, "hysteresis_min = %d\n", cfg.HysteresisMin)
+	fmt.Fprintf(&b, "hello_interval = %d\n", cfg.HelloInterval)
+	fmt.Fprintf(&b, "dead_interval = %d\n", cfg.DeadInterval)
+	fmt.Fprintf(&b, "bfd_tx_ms = %d\n", cfg.BFDTxMS)
+	fmt.Fprintf(&b, "bfd_rx_ms = %d\n", cfg.BFDRxMS)
+	fmt.Fprintf(&b, "bfd_mult = %d\n", cfg.BFDMult)
+	return []byte(b.String())
+}
+
+// NormalizeConfig valida e normaliza todos os 18 campos via ciclo FormatINI -> ParseConfig.
+func NormalizeConfig(cfg Config) Config {
+	return ParseConfig("ospf.ini", FormatINI(cfg), nil)
+}

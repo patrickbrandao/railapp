@@ -1,0 +1,37 @@
+[Unit]
+Description=RailApp Administration Console, Remote Controller & OSPF Topology Server (railapp-admin)
+Documentation=https://github.com/patrickbrandao/go-loghub-ident
+After=network-online.target railapp-kvsync.service railapp-netd.service
+Wants=network-online.target railapp-kvsync.service railapp-netd.service
+ConditionPathExists=/etc/machine-id
+
+[Service]
+Type=simple
+User=root
+Group=root
+
+StateDirectory=railapp/admin
+RuntimeDirectory=railapp
+ConfigurationDirectory=railapp
+
+Environment="DATADIR=/var/lib/railapp/admin"
+Environment="WORKSPACE=railapp"
+Environment="AGENT_NAME=railapp-admin"
+Environment="LISTEN_ADDR=127.0.0.1:48180"
+Environment="RAILAPP_ADMIN_WEB_DIR=/usr/share/railapp-admin"
+Environment="RAILAPP_API=http://127.0.0.1:48100"
+EnvironmentFile=-/etc/default/railapp-admin
+
+ExecStart=/usr/local/bin/railapp-admin serve
+
+Restart=always
+RestartSec=2s
+RestartPreventExitStatus=100 102 103 104 105 106 107 108 109 111 112 113 114
+TimeoutStopSec=15s
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=railapp-admin
+
+[Install]
+WantedBy=multi-user.target

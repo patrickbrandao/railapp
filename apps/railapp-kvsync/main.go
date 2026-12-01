@@ -9,8 +9,11 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -21,6 +24,7 @@ import (
 	"github.com/patrickbrandao/railapp/pkg/ini"
 	"github.com/patrickbrandao/railapp/pkg/kvmesh"
 	"github.com/patrickbrandao/railapp/pkg/kvsync"
+	"github.com/patrickbrandao/railapp/pkg/ospf"
 	"github.com/patrickbrandao/railapp/pkg/servers"
 	"github.com/patrickbrandao/railapp/pkg/tunnels"
 	"github.com/patrickbrandao/railapp/pkg/vlinks"
@@ -140,6 +144,10 @@ func main() {
 	mux := http.NewServeMux()
 	kvsyncHandler := engine.Handler()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/railapp/telemetry" && r.Method == http.MethodGet {
+			handleNodeTelemetry(w, engine, workspace, *etcDir, *machineIDFile)
+			return
+		}
 		if strings.HasPrefix(r.URL.Path, "/v1/railapp/") {
 			handleLocalAdmin(w, r, ctx, orch, engine, workspace, *etcDir, *machineIDFile)
 			return
@@ -286,4 +294,113 @@ func envBool(k string) bool {
 		return true
 	}
 	return false
+}
+
+func handleNodeTelemetry(w http.ResponseWriter, engine *kvsync.Engine, workspace, etcDir, machineIDFile string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+
+	localSrv, _ := servers.LoadLocalServer(filepath.Join(etcDir, "server.ini"), machineIDFile, false, nil)
+	ospfCfg, _ := ospf.LoadConfig(filepath.Join(etcDir, "ospf.ini"), nil)
+	statePath := os.Getenv("RAILAPP_OSPF_STATE")
+	if statePath == "" {
+		statePath = ospf.DefaultStatePath
+	}
+	ospfState, ospfErr := ospf.ReadRuntimeState(statePath)
+	ospfStateAvailable := ospfErr == nil
+
+	wsInfo, _ := engine.Store().GetWorkspace(workspace)
+	hashInfo, _ := engine.Store().ComputeHash(workspace, 0, nil, "", "")
+
+	svcs := map[string]string{
+		"railapp-kvsync": "active",
+		"railapp-netd":   querySystemdState("railapp-netd"),
+		"railapp-ospf":   querySystemdState("railapp-ospf"),
+		"railapp-admin":  querySystemdState("railapp-admin"),
+		"frr":            querySystemdState("frr"),
+	}
+
+	uptimeSec, load1, load5, load15, memTotalMB, memAvailMB := readHostMetrics()
+
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"collected_at":         time.Now().UTC().Format(time.RFC3339),
+		"agent_uuid":           engine.AgentUUID(),
+		"local_server":         localSrv,
+		"services":             svcs,
+		"ospf_config":          ospfCfg,
+		"ospf_state_available": ospfStateAvailable,
+		"ospf_state":           ospfState,
+		"workspace":            wsInfo,
+		"hash":                 hashInfo,
+		"active_streams":       engine.ActiveStreamCount(),
+		"peers_runtime":        engine.PeerStatuses(),
+		"host": map[string]any{
+			"os":           runtime.GOOS,
+			"arch":         runtime.GOARCH,
+			"num_cpu":      runtime.NumCPU(),
+			"uptime_sec":   uptimeSec,
+			"load1":        load1,
+			"load5":        load5,
+			"load15":       load15,
+			"mem_total_mb": memTotalMB,
+			"mem_avail_mb": memAvailMB,
+		},
+	})
+}
+
+func querySystemdState(unit string) string {
+	if runtime.GOOS != "linux" {
+		return "unknown"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "systemctl", "is-active", unit).Output()
+	state := strings.TrimSpace(string(out))
+	if state == "" {
+		if err != nil {
+			return "inactive"
+		}
+		return "unknown"
+	}
+	return state
+}
+
+func readHostMetrics() (uptimeSec int64, load1, load5, load15 float64, memTotalMB, memAvailMB int64) {
+	if runtime.GOOS != "linux" {
+		return 0, 0, 0, 0, 0, 0
+	}
+	if raw, err := os.ReadFile("/proc/uptime"); err == nil {
+		fields := strings.Fields(string(raw))
+		if len(fields) > 0 {
+			if f, err := strconv.ParseFloat(fields[0], 64); err == nil {
+				uptimeSec = int64(f)
+			}
+		}
+	}
+	if raw, err := os.ReadFile("/proc/loadavg"); err == nil {
+		fields := strings.Fields(string(raw))
+		if len(fields) >= 3 {
+			load1, _ = strconv.ParseFloat(fields[0], 64)
+			load5, _ = strconv.ParseFloat(fields[1], 64)
+			load15, _ = strconv.ParseFloat(fields[2], 64)
+		}
+	}
+	if raw, err := os.ReadFile("/proc/meminfo"); err == nil {
+		for _, line := range strings.Split(string(raw), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) < 2 {
+				continue
+			}
+			valKB, err := strconv.ParseInt(fields[1], 10, 64)
+			if err != nil {
+				continue
+			}
+			switch fields[0] {
+			case "MemTotal:":
+				memTotalMB = valKB / 1024
+			case "MemAvailable:":
+				memAvailMB = valKB / 1024
+			}
+		}
+	}
+	return
 }
