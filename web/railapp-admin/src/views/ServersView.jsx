@@ -55,6 +55,7 @@ function ServerDrawer({ sv, onClose, onRefresh }) {
                 ['lo4', server.lo4, true],
                 ['lo6', server.lo6, true],
                 ['CRID', server.crid, true],
+                ['GPS', server.gps, true],
                 ['Address', server.address, true],
                 ['ASN', server.asn > 0 ? String(server.asn) : '', true],
                 ['Serviços', sv.online ? <Services key="s" services={telemetry?.services} /> : ''],

@@ -1,7 +1,7 @@
 # go-standard — Padrão de desenvolvimento Go, systemd e bibliotecas LogHub
 
 > Especificação normativa da linguagem de implementação, ciclo de vida sob `systemd` e integração obrigatória com `go-loghub-ident` e `go-loghub-uuidv7`.
-> Versão do documento: **0.3** · Data: 2026-12-01
+> Versão do documento: **0.4** · Data: 2026-12-01
 >
 > Este documento aplica-se transversalmente a todos os binários, daemons e ferramentas de linha de comando desenvolvidos para o ecossistema RailApp.
 
@@ -105,6 +105,15 @@ demais especificações em `./specs/`:
 | `lhident.Hostname()` | `HOSTNAME` | Hostname validado segundo a RFC 1123 (`os.Hostname()` por padrão), compatível com a propriedade `hostname` em `./specs/servers.md`. |
 | `lhident.Workspace()` | `WORKSPACE` | Tenant/workspace lógico; nos serviços da malha RailApp **RECOMENDA-SE** definir `WORKSPACE=railapp` (alinhado ao workspace `"railapp"` de `./specs/servers.md`). |
 | `lhident.DataDir()` | `DATADIR` | Diretório absoluto de persistência de identidades geradas (`agent_uuid`). |
+
+**Posição geográfica obrigatória (`/etc/gps-location`):** além de
+`/etc/machine-id`, todo daemon do RailApp (`railapp-kvsync`, `railapp-netd`,
+`railapp-ospf` e `railapp-admin serve`) **DEVE** validar no início de `main()`
+que `/etc/gps-location` existe e contém uma posição válida
+(`"<latitude>,<longitude>"`, `./specs/servers.md` seção 3.1.1), registrando erro
+crítico e encerrando com código diferente de zero em caso de falha. O caminho
+**PODE** ser substituído pela variável de ambiente `GPS_LOCATION_FILE` (uso em
+testes), análoga a `MACHINE_ID_FILE`.
 
 ### 3.3 Isolamento de `DATADIR` por serviço
 

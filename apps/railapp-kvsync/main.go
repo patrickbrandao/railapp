@@ -59,6 +59,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "railapp-kvsync: critical error: %v\n", err)
 		os.Exit(1)
 	}
+	// Presença obrigatória de /etc/gps-location com posição válida (servers.md 3.1.1).
+	gps, err := ini.ReadStrictGPSLocation("")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "railapp-kvsync: critical error: %v\n", err)
+		os.Exit(1)
+	}
 
 	workspace := lhident.Workspace()
 	if workspace == "" || workspace == "default" {
@@ -73,8 +79,8 @@ func main() {
 		fmt.Fprintf(os.Stderr, "[railapp-kvsync] "+format+"\n", args...)
 	}
 
-	logf("boot agent=%s agent_uuid=%s crid=%s workspace=%s hostname=%s listen=%s db=%s event_uuid=%s",
-		lhident.AgentName(), lhident.AgentUUID(), crid, workspace, lhident.Hostname(), *listenAddr, dbPath, bootEventID)
+	logf("boot agent=%s agent_uuid=%s crid=%s gps=%s workspace=%s hostname=%s listen=%s db=%s event_uuid=%s",
+		lhident.AgentName(), lhident.AgentUUID(), crid, gps, workspace, lhident.Hostname(), *listenAddr, dbPath, bootEventID)
 
 	store, err := kvsync.OpenStore(dbPath, 0)
 	if err != nil {

@@ -47,9 +47,9 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 > **Arquivo local de ambiente de produção (`./specs/cloud-*.md`):** quando presente no workspace local (ignorado pelo Git via `.gitignore`), leia também `./specs/cloud-*.md` antes de compilar, testar ou implantar alterações — ele define os servidores reais do cluster, credenciais/portas de acesso SSH e a política de *deploy* imediato em produção.
 
 ### Por que seguir essa ordem?
-1. **`go-standard.md` primeiro:** fixa a linguagem exclusiva (Go `>= 1.22`), o ciclo de vida sob `systemd` e os contratos de `go-loghub-ident` (`MachineID`, `AgentUUID`, `Workspace`) e `go-loghub-uuidv7` (`Level3`) assumidos por todas as demais especificações.
+1. **`go-standard.md` primeiro:** fixa a linguagem exclusiva (Go `>= 1.22`), o ciclo de vida sob `systemd`, a validação obrigatória de `/etc/machine-id` e `/etc/gps-location` no boot e os contratos de `go-loghub-ident` (`MachineID`, `AgentUUID`, `Workspace`) e `go-loghub-uuidv7` (`Level3`) assumidos por todas as demais especificações.
 2. **`kvsync.md` em segundo:** estabelece o mecanismo de armazenamento/replicação eventual, a regra de desempate cronológico por UUIDv7 nível 3 (`go-loghub-uuidv7`) e o envelope LogHub usados no ecossistema.
-3. **`servers.md` em terceiro:** apoia-se no `kvsync` para explicar como um servidor nasce (`id = 1`) ou se associa (`1..999`), define `crid`, `srvid`, `lo4`/`lo6` (e reserva `169.254.252.0/22`) e fixa a regra de ordenação **Ponta A / Ponta B** exigida pelos túneis.
+3. **`servers.md` em terceiro:** apoia-se no `kvsync` para explicar como um servidor nasce (`id = 1`) ou se associa (`1..999`), define `crid`, `gps`, `srvid`, `lo4`/`lo6` (e reserva `169.254.252.0/22`) e fixa a regra de ordenação **Ponta A / Ponta B** exigida pelos túneis.
 4. **`vlinks.md` em quarto:** descreve os caminhos de rede locais de um servidor (`wan4/6`, `nat4/6`, `dnat4/6`, `loopback4/6`, `lan4/6`), os domínios `network`, `direction`, `trusted`, `group`, expressões de portas e o catálogo base de protocolos permitidos por link.
 5. **`tunnels.md` por último:** une dois (ou mais) **servidores** (`servers.md`) através de seus **`vlinks`** (`vlinks.md`), herdando propriedades de ancoragem, validando compatibilidade de NAT/portas/protocolos, calculando `overhead`/`mtu` e derivando o IPAM interno sem colidir com as loopbacks dos servidores.
 
@@ -58,7 +58,7 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ## 3. Índice Detalhado de `./specs/`
 
 ### 3.1 [`./specs/go-standard.md`](./specs/go-standard.md) — Padrão Go, `systemd` e bibliotecas LogHub
-- **Versão atual:** `0.3`
+- **Versão atual:** `0.4`
 - **Escopo e conteúdo:**
   - **Linguagem exclusiva e layout:** monorepo Go (`>= 1.22`, `go.mod` na raiz, pacotes em `./pkg/` e todos os programas em subpastas de `./apps/`: `railapp-kvsync`, `railapp-netd`, `railapp-ospf`, `railappctl`), compilação estática `CGO_ENABLED=0` com SQLite em Go puro (`modernc.org/sqlite`).
   - **Compatibilidade com [`go-loghub-ident`](https://github.com/patrickbrandao/go-loghub-ident):** chamada única a `lhident.Initialize()` no início de `main()`, mapeamento de `MachineID()` (`crid`), `AgentUUID()` (campo `from` do envelope LogHub), `AgentName()`, `Hostname()`, `Workspace()` (`railapp`) e isolamento de `DATADIR` por serviço.
@@ -79,16 +79,17 @@ As especificações possuem dependência conceitual cumulativa — cada camada r
 ---
 
 ### 3.3 [`./specs/servers.md`](./specs/servers.md) — Identificação, cadastro e inventário de servidores
-- **Versão atual:** `0.3`
-- **Caminhos locais governados:** `/etc/machine-id` (leitura), `/etc/railapp/server.ini` e `/etc/railapp/servers/<srvid>.ini`.
+- **Versão atual:** `0.4`
+- **Caminhos locais governados:** `/etc/machine-id` (leitura), `/etc/gps-location` (leitura, obrigatório), `/etc/railapp/server.ini` e `/etc/railapp/servers/<srvid>.ini`.
 - **Escopo e conteúdo:**
   - **Quatro identificadores do servidor:** `crid` (`^[0-9a-f]{32}$`, extraído exclusivamente de `/etc/machine-id`, sem papel de senha/token), `id` (`1`–`999`, ou `0` antes de associar), `srvid` (`"001"`–`"999"`) e `uuid` (UUIDv7 nível 3 do cadastro).
+  - **Posição geográfica obrigatória (`gps`):** `"<latitude>,<longitude>"` em graus decimais, extraída exclusivamente de `/etc/gps-location` (arquivo obrigatório em todo servidor; ausência ou valor inválido impede a inicialização dos serviços, o *bootstrap* e o *join*) e republicada pelo próprio servidor quando divergir do registro no `kvsync`.
   - **Ordenação canônica de par:** Ponta A = menor `id` (`srvidA < srvidB`); Ponta B = maior `id`.
   - **Loopback determinístico (sem máscara CIDR):**
     - `lo4` em `169.254.252.0/22` (`169.254.<252 + id÷256>.<id%256>`), atuando como endereço `/32` de loopback e `router-id` canônico nos protocolos de roteamento;
     - `lo6` em `fd00:169:254:255::/64` (`fd00:169:254:255::<hex(id)>`), atuando como endereço ULA `/128` de loopback.
   - **Papéis na sincronia (`role`):** `"core"`, `"edge"` e `"satellite"` (com leitura tolerante de `"satelite"`), preparando a topologia de conexões do `kvsync` a ser detalhada em `kvmesh.md`.
-  - **Propriedades adicionais e esquema JSON (13 campos):** `status` (`"on"`/`"off"`), `name` (*slug*), `hostname` (FQDN), `address` (lista CSV de IPs/DNS alcançáveis para sincronia `kvsync`/`kvmesh`), `description` e `asn` (`0` = BGP desativado; `> 0` = BGP ativo).
+  - **Propriedades adicionais e esquema JSON (14 campos):** `status` (`"on"`/`"off"`), `name` (*slug*), `hostname` (FQDN), `address` (lista CSV de IPs/DNS alcançáveis para sincronia `kvsync`/`kvmesh`), `description`, `asn` (`0` = BGP desativado; `> 0` = BGP ativo) e `gps`.
   - **Ciclo de registro no `kvsync`:** workspace `"railapp"`, chave `"servers/<srvid>"` (`type = "kvsync.server"`), evento de **inicialização** (`id = 1`, `role = "core"` em base vazia), evento de **associação** (reassociação idempotente por `crid`, menor `id` livre e resolução de corrida otimista), proteção contra clonagem de disco/VM e materialização contínua para `.ini`.
 
 ---

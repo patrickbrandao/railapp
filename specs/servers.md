@@ -1,7 +1,7 @@
 # servers — Identificação, cadastro e inventário de servidores
 
-> Especificação da identidade local (`/etc/machine-id` define `crid`), do identificador sequencial (`id` / `srvid`), dos papéis na malha (`core`, `edge`, `satellite`), do endereçamento determinístico de loopback (`lo4` e `lo6`), dos arquivos `.ini`, do registro distribuído no `kvsync` e da representação JSON.
-> Versão do documento: **0.3** · Data: 2026-11-28
+> Especificação da identidade local (`/etc/machine-id` define `crid`), da posição geográfica local (`/etc/gps-location` define `gps`), do identificador sequencial (`id` / `srvid`), dos papéis na malha (`core`, `edge`, `satellite`), do endereçamento determinístico de loopback (`lo4` e `lo6`), dos arquivos `.ini`, do registro distribuído no `kvsync` e da representação JSON.
+> Versão do documento: **0.4** · Data: 2026-12-01
 >
 > Este documento especifica a identificação e o inventário declarativo dos servidores da malha RailApp, servindo de base para `./specs/vlinks.md`, `./specs/tunnels.md` e `./specs/kvmesh.md` sobre `./specs/kvsync.md`. Não trata da implementação dos daemons de sincronização, de provisionamento no sistema operacional nem de protocolos de roteamento dinâmico.
 
@@ -21,6 +21,9 @@ materializa localmente o inventário de servidores da malha:
 - A identidade local da máquina (`crid`, 128 bits em 32 caracteres hexadecimais
   minúsculos) tem como **única fonte da verdade local** o arquivo
   `/etc/machine-id` do sistema operacional.
+- A posição geográfica da máquina (`gps`, latitude e longitude em graus
+  decimais) tem como **única fonte da verdade local** o arquivo obrigatório
+  `/etc/gps-location`.
 - O cadastro global de servidores tem como **única fonte da verdade da malha** a
   base distribuída `kvsync` (`./specs/kvsync.md`), eliminando a necessidade de
   um servidor controlador centralizado separado.
@@ -61,6 +64,7 @@ Este padrão **não** descreve e **não** define:
 |---|---|
 | **`server`** | Servidor Linux (físico, máquina virtual ou container de sistema) integrante da malha RailApp. |
 | **`crid`** | Identificador único e persistente de 128 bits da máquina local, representado por 32 dígitos hexadecimais minúsculos sem hifens, extraído exclusivamente de `/etc/machine-id`. |
+| **`gps`** | Posição geográfica do servidor no formato numérico `"<latitude>,<longitude>"` em graus decimais (WGS 84), extraída exclusivamente de `/etc/gps-location`. |
 | **`id`** | Número inteiro sequencial único do servidor na malha (`1` a `999`; `0` localmente antes da associação). |
 | **`srvid`** | Código textual fixo de 3 dígitos decimais com zeros à esquerda (`"001"` a `"999"`) derivado de `id`. |
 | **`uuid`** | Identificador global único (UUIDv7 nível 3) do registro cadastral do servidor no `kvsync`. |
@@ -114,6 +118,46 @@ Cada servidor cadastrado na malha possui quatro identificadores complementares:
    processos locais no Linux (`0444`) e replicado no inventário da malha, `crid`
    **NÃO DEVE** ser utilizado como senha, chave criptográfica ou token de
    autenticação (`Authorization: Bearer`).
+
+### 3.1.1 Posição geográfica local (`gps` e `/etc/gps-location`)
+
+1. **Presença obrigatória:** todo servidor da malha **DEVE** possuir o arquivo
+   `/etc/gps-location` contendo sua posição geográfica. Assim como
+   `/etc/machine-id`, o arquivo é mantido pelo operador/sistema operacional e
+   **NÃO DEVE** ser criado, alterado nem removido pelo software RailApp.
+2. **Fonte exclusiva da verdade local:** no servidor local, `gps` **DEVE** ser
+   obtido exclusivamente da primeira linha de `/etc/gps-location`, removendo
+   BOM, espaços e quebras de linha nas extremidades (demais linhas são
+   ignoradas).
+3. **Formato canônico:** `"<latitude>,<longitude>"` em graus decimais (WGS 84),
+   formato exclusivamente numérico, obedecendo a (compatível com Go RE2):
+   ```
+   ^-?[0-9]{1,2}(\.[0-9]{1,15})?,-?[0-9]{1,3}(\.[0-9]{1,15})?$
+   ```
+   - `latitude` entre `-90` e `90`; `longitude` entre `-180` e `180`
+     (negativo = Sul / Oeste);
+   - separador decimal `.` e separador de campos `,`; exemplo:
+     `-23.550520,-46.633308`;
+   - **NÃO** são aceitos sinal `+`, notação exponencial, sufixos de hemisfério
+     (`N`/`S`/`E`/`W`), graus/minutos/segundos nem altitude.
+4. **Normalização na leitura:** espaços e tabulações ao redor da vírgula
+   **DEVEM** ser removidos; os dígitos são preservados exatamente como
+   declarados (sem arredondamento nem reformatação de casas decimais).
+5. **Valores inválidos:** arquivo vazio, valor fora do formato ou das faixas, e
+   a posição nula `0,0` (latitude e longitude ambas iguais a zero, típica de
+   preenchimento fictício) são **inválidos**.
+6. **Ausência de `/etc/gps-location`:** se o arquivo não existir, estiver
+   ilegível ou contiver valor inválido, o software **NÃO DEVE** inventar nem
+   estimar uma posição (ex.: por geolocalização de IP); **DEVE** registrar erro
+   crítico no log e recusar inicialização dos serviços, o *bootstrap* e a
+   associação até que o arquivo seja regularizado pelo operador, por exemplo:
+   ```bash
+   echo "-23.550520,-46.633308" > /etc/gps-location
+   ```
+7. **Natureza informativa:** `gps` descreve a localização física do servidor
+   para inventário, mapas e ferramentas de administração; **NÃO** participa do
+   endereçamento, da ordenação de pares nem do cálculo de métricas de
+   roteamento. **RECOMENDA-SE** permissão `0644` pertencente a `root`.
 
 ### 3.2 Regra de formação de `id` e `srvid`
 
@@ -235,7 +279,8 @@ prefixo **`fd00:169:254:255::/64`** é dedicado aos endereços `/128` de
 | Caminho | Cardinalidade | Fonte da verdade | Papel |
 |---|---|---|---|
 | `/etc/machine-id` | Único por SO | Kernel / SO local | Fonte exclusiva do `crid` local. |
-| `/etc/railapp/server.ini` | Único no servidor | `/etc/machine-id` (`crid`) + `kvsync` (`id` e cadastro) | Identificação e parâmetros do próprio servidor local. |
+| `/etc/gps-location` | Único por SO (obrigatório) | Operador / SO local | Fonte exclusiva do `gps` local. |
+| `/etc/railapp/server.ini` | Único no servidor | `/etc/machine-id` (`crid`) + `/etc/gps-location` (`gps`) + `kvsync` (`id` e cadastro) | Identificação e parâmetros do próprio servidor local. |
 | `/etc/railapp/servers/<srvid>.ini` | 1 por servidor da malha | `kvsync` (`servers/<srvid>`) | Inventário local materializado de todos os servidores ativos da malha (inclui o próprio `<meu_srvid>.ini`). |
 
 **RECOMENDA-SE** que `/etc/railapp/` e `/etc/railapp/servers/` possuam permissão
@@ -290,6 +335,15 @@ permissão `0644`, todos pertencentes a `root`, sendo gravados de forma atômica
    ao `/etc/machine-id` local **DEVE** atualizar `/etc/railapp/server.ini` (bem
    como `/etc/railapp/servers/<meu_srvid>.ini`), importando sempre o `id` da
    base `kvsync`.
+5. **Fidelidade de `gps`:** `/etc/railapp/server.ini` **DEVE** refletir sempre o
+   `gps` vigente em `/etc/gps-location`; qualquer valor `gps` divergente
+   declarado manualmente no arquivo é ignorado e substituído. Quando o servidor
+   já está associado e o `gps` do seu registro `servers/<srvid>` no `kvsync`
+   divergir de `/etc/gps-location` (ex.: arquivo alterado pelo operador, ou
+   registro anterior à versão `0.4` deste documento), o próprio servidor
+   **DEVE** republicar seu registro com o `gps` local, preservando os demais
+   campos. Nenhum outro servidor ou ferramenta administrativa **DEVE** alterar o
+   `gps` de um registro alheio.
 
 ### 5.4 Formato sintático dos arquivos `.ini`
 
@@ -312,6 +366,7 @@ description=Roteador core principal Datacenter SP
 asn=65001
 lo4=169.254.252.1
 lo6=fd00:169:254:255::1
+gps=-23.550520,-46.633308
 ```
 
 Regras sintáticas:
@@ -338,7 +393,7 @@ Regras sintáticas:
 
 ## 6. Propriedades do `server`
 
-Todo objeto `server` no JSON possui **exatamente 13 propriedades**. Nenhum campo
+Todo objeto `server` no JSON possui **exatamente 14 propriedades**. Nenhum campo
 assume `null`: strings vazias ou ainda não atribuídas usam `""` e inteiros
 inativos usam `0`.
 
@@ -359,6 +414,7 @@ inativos usam `0`.
 | `asn` | `number` (int) | `0` | Número de Sistema Autônomo BGP (`0` = BGP desativado). |
 | `lo4` | `string` | *(calculado de `id`)* | Endereço IPv4 de loopback sem máscara (`router-id`). |
 | `lo6` | `string` | *(calculado de `id`)* | Endereço IPv6 ULA de loopback sem máscara. |
+| `gps` | `string` | *(de `/etc/gps-location`)* | Posição geográfica `"<latitude>,<longitude>"` em graus decimais. |
 
 ---
 
@@ -478,6 +534,16 @@ inativos usam `0`.
   valor calculado para aquele `id`, o carregador **DEVE** ignorar o valor
   informado, notificar a divergência no log e impor o endereço derivado de `id`.
 
+#### `gps`
+- **Formato:** `"<latitude>,<longitude>"` em graus decimais (seção 3.1.1),
+  diferente de `0,0`.
+- Em `/etc/railapp/server.ini`, é sempre imposto a partir de
+  `/etc/gps-location` (seção 5.3), inclusive enquanto `id == 0`.
+- Em `/etc/railapp/servers/<srvid>.ini`, se ausente ou inválido assume `""` com
+  notificação no log. Um registro com `gps == ""` permanece operacionalmente
+  apto (seção 8.2), pois corresponde a um servidor que ainda não republicou seu
+  cadastro após a adoção deste campo.
+
 ---
 
 ## 7. Registro distribuído no `kvsync` (Inicialização e Associação)
@@ -493,7 +559,7 @@ com os seguintes parâmetros canônicos:
 | `type` | `"kvsync.server"` |
 | `payload.key` | `"servers/<srvid>"` (ex.: `"servers/001"`, `"servers/042"`) |
 | `payload.status` | `1` = servidor cadastrado na malha; `0` = servidor removido da malha (`value: {}`) |
-| `payload.value` | Objeto JSON contendo exatamente as 13 propriedades da seção 6 |
+| `payload.value` | Objeto JSON contendo exatamente as 14 propriedades da seção 6 |
 
 > Como o nome da chave é `"servers/<srvid>"`, a própria tabela de chaves vigentes
 > do `kvsync` garante estruturalmente que jamais coexistirão dois objetos
@@ -505,6 +571,7 @@ A inicialização cria uma nova malha a partir do primeiro servidor:
 
 1. **Pré-condições obrigatórias:**
    - `/etc/machine-id` válido (`crid`);
+   - `/etc/gps-location` válido (`gps`);
    - O servidor local ainda não está associado (`id == 0` em `server.ini`);
    - O workspace `"railapp"` no banco `kvsync` local está **vazio de servidores**
      (não existe nenhuma chave com prefixo `"servers/"`, ativa ou deletada).
@@ -515,8 +582,9 @@ A inicialização cria uma nova malha a partir do primeiro servidor:
    - Impõe `role = "core"` (mesmo que `server.ini` estivesse com padrão
      `"satellite"`, pois toda malha exige ao menos um nó `"core"`);
    - Preserva ou gera `uuid` (UUIDv7 nível 3), preenche `name` (padrão
-     `"srv-001"`), `hostname`, `address`, `description`, `asn` e calcula
-     `lo4 = "169.254.252.1"` e `lo6 = "fd00:169:254:255::1"`;
+     `"srv-001"`), `hostname`, `address`, `description`, `asn`, calcula
+     `lo4 = "169.254.252.1"` e `lo6 = "fd00:169:254:255::1"` e impõe `gps` de
+     `/etc/gps-location`;
    - Grava o envelope inicial `servers/001` no `kvsync` local (`step = 0`);
    - Materializa `/etc/railapp/servers/001.ini` e atualiza
      `/etc/railapp/server.ini`.
@@ -529,7 +597,9 @@ Qualquer servidor subsequente ingressa na malha conectando-se a pelo menos um
 servidor já pertencente à malha (semente de associação):
 
 1. **Sincronização prévia do inventário:**
-   - Lê `crid` de `/etc/machine-id`;
+   - Lê `crid` de `/etc/machine-id` e `gps` de `/etc/gps-location` (ambos
+     obrigatórios; a associação **DEVE** ser abortada se qualquer um for
+     inválido);
    - Conecta-se ao `kvsync` do servidor semente e baixa integralmente todas as
      chaves vigentes do prefixo `"servers/"` com inclusão de deletados
      (`GET /v1/ws/railapp/keys?prefix=servers/&deleted=1`, além de abrir o
@@ -551,7 +621,8 @@ servidor já pertencente à malha (semente de associação):
         esgotamento de capacidade da malha (`999` servidores).
 4. **Publicação e resolução de concorrência (*claim*) em *join* paralelo:**
    - Monta o objeto `value` com o `id` selecionado (`lo4` e `lo6` calculados,
-     `role`, `hostname`, `address` conforme `server.ini` ou padrões) e publica o
+     `gps` de `/etc/gps-location`, `role`, `hostname`, `address` conforme
+     `server.ini` ou padrões) e publica o
      envelope em `"servers/<srvid>"` enviando-o ao par semente;
    - Aguarda uma **janela de confirmação de `1,5s`** recebendo atualizações pelo
      stream e consultando `GET /v1/ws/railapp/keys/servers/<srvid>` no par
@@ -587,6 +658,8 @@ local:
    local: sincroniza também `/etc/railapp/server.ini` (caso haja anomalia de
    dois registros ativos com o mesmo `crid`, prevalece o de menor `id` com
    alerta crítico de duplicidade no log).
+4. Se o `gps` desse registro local divergir de `/etc/gps-location`, o servidor
+   republica `"servers/<meu_srvid>"` com o `gps` local (seção 5.3, item 5).
 
 ---
 
@@ -600,7 +673,8 @@ arquivos cujo nome seja válido), resolvendo os campos nesta ordem:
 
 1. **Identidade local (`crid`) e `id` / `srvid`:**
    - Ao carregar `/etc/railapp/server.ini`: lê `crid` obrigatoriamente de
-     `/etc/machine-id` e aplica a verificação anti-clonagem da seção 5.3 sobre
+     `/etc/machine-id` e `gps` obrigatoriamente de `/etc/gps-location` (falha
+     de qualquer um aborta o carregamento) e aplica a verificação anti-clonagem da seção 5.3 sobre
      `id` (`0` a `999`, padrão `0`) e `srvid` (`""` se `id == 0`, ou 3 dígitos
      de `id`).
    - Ao carregar `/etc/railapp/servers/<srvid>.ini`: extrai `srvid` e `id`
@@ -630,6 +704,10 @@ arquivos cujo nome seja válido), resolvendo os campos nesta ordem:
    - Se `1 <= id <= 999`, calcula deterministicamente `lo4` (seção 4.1) e `lo6`
      (seção 4.2), ignorando e notificando no log qualquer valor divergente
      presente no `.ini`.
+6. **`gps`:**
+   - Em `/etc/railapp/server.ini`: impõe o valor de `/etc/gps-location`;
+   - Em `/etc/railapp/servers/<srvid>.ini`: valida o formato da seção 3.1.1
+     (padrão `""` com notificação no log quando ausente ou inválido).
 
 ### 8.2 Elegibilidade operacional de um servidor
 
@@ -643,6 +721,10 @@ simultaneamente:
    `crid` com outro servidor de menor `id` no inventário);
 4. `lo4 != ""` e `lo6 != ""`.
 
+> `gps` **não** é critério de elegibilidade: a obrigatoriedade de
+> `/etc/gps-location` é imposta localmente em cada servidor (seção 3.1.1), e um
+> registro remoto com `gps == ""` não é removido da malha.
+
 ---
 
 ## 9. Estrutura JSON resultante
@@ -650,7 +732,7 @@ simultaneamente:
 ### 9.1 Identidade local (`/etc/railapp/server.ini`)
 
 O carregamento de `/etc/railapp/server.ini` produz um **único objeto JSON** com
-as **13 propriedades**:
+as **14 propriedades**:
 
 ```json
 {
@@ -666,7 +748,8 @@ as **13 propriedades**:
   "description": "Roteador core principal Datacenter SP",
   "asn": 65001,
   "lo4": "169.254.252.1",
-  "lo6": "fd00:169:254:255::1"
+  "lo6": "fd00:169:254:255::1",
+  "gps": "-23.550520,-46.633308"
 }
 ```
 
@@ -674,7 +757,7 @@ as **13 propriedades**:
 
 A coleção carregada de `/etc/railapp/servers/` **DEVE** ser representada por um
 **objeto JSON** indexado por `srvid` (`"001"` a `"999"`), onde cada valor possui
-todas as **13 propriedades**:
+todas as **14 propriedades**:
 
 ```json
 {
@@ -691,7 +774,8 @@ todas as **13 propriedades**:
     "description": "",
     "asn": 0,
     "lo4": "169.254.252.1",
-    "lo6": "fd00:169:254:255::1"
+    "lo6": "fd00:169:254:255::1",
+    "gps": "-23.550520,-46.633308"
   }
 }
 ```
@@ -708,6 +792,11 @@ quarto servidor recém-instalado ainda não associado.
 `/etc/machine-id`:
 ```text
 7a11c0de88994455aabbccddeeff0044
+```
+
+`/etc/gps-location`:
+```text
+-22.905560,-47.060830
 ```
 
 `/etc/railapp/server.ini` (pré-associação):
@@ -733,7 +822,8 @@ Objeto JSON local carregado de `/etc/railapp/server.ini` antes da associação:
   "description": "Ponta CGNAT filial Campinas",
   "asn": 0,
   "lo4": "",
-  "lo6": ""
+  "lo6": "",
+  "gps": "-22.905560,-47.060830"
 }
 ```
 
@@ -754,6 +844,7 @@ description=Core principal Datacenter SP1
 asn=65001
 lo4=169.254.252.1
 lo6=fd00:169:254:255::1
+gps=-23.550520,-46.633308
 ```
 
 `/etc/railapp/servers/002.ini`:
@@ -771,6 +862,7 @@ description=Agregador regional Rio de Janeiro
 asn=65001
 lo4=169.254.252.2
 lo6=fd00:169:254:255::2
+gps=-22.906847,-43.172897
 ```
 
 `/etc/railapp/servers/042.ini`:
@@ -786,6 +878,7 @@ description=Unidade satelite BH (somente IGP/Babel, sem BGP)
 asn=0
 lo4=169.254.252.42
 lo6=fd00:169:254:255::2a
+gps=-19.916681,-43.934493
 ```
 
 ### 10.3 Objeto JSON montado de `/etc/railapp/servers/`
@@ -805,7 +898,8 @@ lo6=fd00:169:254:255::2a
     "description": "Core principal Datacenter SP1",
     "asn": 65001,
     "lo4": "169.254.252.1",
-    "lo6": "fd00:169:254:255::1"
+    "lo6": "fd00:169:254:255::1",
+    "gps": "-23.550520,-46.633308"
   },
   "002": {
     "srvid": "002",
@@ -820,7 +914,8 @@ lo6=fd00:169:254:255::2a
     "description": "Agregador regional Rio de Janeiro",
     "asn": 65001,
     "lo4": "169.254.252.2",
-    "lo6": "fd00:169:254:255::2"
+    "lo6": "fd00:169:254:255::2",
+    "gps": "-22.906847,-43.172897"
   },
   "042": {
     "srvid": "042",
@@ -835,7 +930,8 @@ lo6=fd00:169:254:255::2a
     "description": "Unidade satelite BH (somente IGP/Babel, sem BGP)",
     "asn": 0,
     "lo4": "169.254.252.42",
-    "lo6": "fd00:169:254:255::2a"
+    "lo6": "fd00:169:254:255::2a",
+    "gps": "-19.916681,-43.934493"
   }
 }
 ```
@@ -873,7 +969,8 @@ lo6=fd00:169:254:255::2a
       "description": "Core principal Datacenter SP1",
       "asn": 65001,
       "lo4": "169.254.252.1",
-      "lo6": "fd00:169:254:255::1"
+      "lo6": "fd00:169:254:255::1",
+      "gps": "-23.550520,-46.633308"
     }
   }
 }

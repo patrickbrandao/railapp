@@ -42,10 +42,11 @@ var (
 		"asn":         true,
 		"lo4":         true,
 		"lo6":         true,
+		"gps":         true,
 	}
 )
 
-// Server representa exatamente as 13 propriedades do manifesto de servidor (sem null).
+// Server representa exatamente as 14 propriedades do manifesto de servidor (sem null).
 type Server struct {
 	SRVID       string `json:"srvid"`
 	ID          int    `json:"id"`
@@ -60,6 +61,7 @@ type Server struct {
 	ASN         uint32 `json:"asn"`
 	Lo4         string `json:"lo4"`
 	Lo6         string `json:"lo6"`
+	GPS         string `json:"gps"`
 }
 
 // Endpoint representa um destino individual extraído de server.address.
@@ -412,11 +414,23 @@ func resolveCommonFields(doc *ini.Document, srv *Server, warn ini.WarnFunc) (gen
 	}
 	srv.Lo4 = lo4
 	srv.Lo6 = lo6
+
+	// 6. gps (em server.ini é sobreposto por /etc/gps-location em LoadLocalServer)
+	srv.GPS = ""
+	for _, e := range doc.Values("gps") {
+		if g, ok := ini.NormalizeGPS(e.Value); ok {
+			srv.GPS = g
+		} else if strings.TrimSpace(e.Value) == "" {
+			srv.GPS = ""
+		} else if warn != nil {
+			warn(doc.File, e.Line, "gps", fmt.Sprintf("invalid gps %q", e.Value))
+		}
+	}
 	return generatedUUID
 }
 
 // LoadLocalServer carrega /etc/railapp/server.ini aplicando a leitura obrigatória de /etc/machine-id
-// e a proteção contra clonagem de VM/disco (seção 5.3).
+// e de /etc/gps-location (ini.GPSLocationPath(), servers.md 3.1.1) e a proteção contra clonagem de VM/disco (seção 5.3).
 func LoadLocalServer(serverINIPath, machineIDPath string, persist bool, warn ini.WarnFunc) (Server, error) {
 	if serverINIPath == "" {
 		serverINIPath = DefaultServerINIPath
@@ -425,6 +439,10 @@ func LoadLocalServer(serverINIPath, machineIDPath string, persist bool, warn ini
 		machineIDPath = DefaultMachineIDPath
 	}
 	machineCRID, err := ini.ReadStrictMachineID(machineIDPath)
+	if err != nil {
+		return Server{}, err
+	}
+	localGPS, err := ini.ReadStrictGPSLocation("")
 	if err != nil {
 		return Server{}, err
 	}
@@ -505,6 +523,8 @@ func LoadLocalServer(serverINIPath, machineIDPath string, persist bool, warn ini
 		CRID:  machineCRID,
 	}
 	genUUID := resolveCommonFields(doc, &srv, warn)
+	fileGPS := srv.GPS
+	srv.GPS = localGPS
 	if clonedReset {
 		srv.UUID = ini.NewUUIDv7()
 		if srv.Name != "" && strings.HasPrefix(srv.Name, "srv-") {
@@ -517,6 +537,9 @@ func LoadLocalServer(serverINIPath, machineIDPath string, persist bool, warn ini
 			_ = WriteServerINI(serverINIPath, srv)
 		} else if genUUID {
 			_ = ini.UpsertKeyInFile(serverINIPath, "uuid", srv.UUID, 0o755, 0o644)
+		}
+		if fileExisted && !clonedReset && fileGPS != localGPS {
+			_ = ini.UpsertKeyInFile(serverINIPath, "gps", localGPS, 0o755, 0o644)
 		}
 	}
 
@@ -563,6 +586,9 @@ func ParseInventoryServer(filename, srvid string, data []byte, warn ini.WarnFunc
 		CRID:  crid,
 	}
 	resolveCommonFields(doc, &srv, warn)
+	if srv.GPS == "" && warn != nil {
+		warn(filename, 0, "gps", "missing or invalid gps in server inventory")
+	}
 	return srv, nil
 }
 
@@ -632,6 +658,9 @@ func NormalizeFromStruct(in Server, warn ini.WarnFunc) (Server, error) {
 		lines = append(lines, "description="+in.Description)
 	}
 	lines = append(lines, fmt.Sprintf("asn=%d", in.ASN))
+	if in.GPS != "" {
+		lines = append(lines, "gps="+in.GPS)
+	}
 	srvid := in.SRVID
 	if srvid == "" && in.ID >= 1 && in.ID <= 999 {
 		srvid = FormatSRVID(in.ID)
@@ -681,6 +710,7 @@ func FormatINI(s Server) []byte {
 	fmt.Fprintf(&b, "asn=%d\n", s.ASN)
 	fmt.Fprintf(&b, "lo4=%s\n", s.Lo4)
 	fmt.Fprintf(&b, "lo6=%s\n", s.Lo6)
+	fmt.Fprintf(&b, "gps=%s\n", s.GPS)
 	return []byte(b.String())
 }
 

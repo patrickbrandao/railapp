@@ -86,6 +86,26 @@ func TestAtomicWriteUpsertAndMachineID(t *testing.T) {
 		t.Fatalf("expected error on all-zero machine-id")
 	}
 
+	// GPS location validation
+	gpsFile := filepath.Join(dir, "gps-location")
+	if _, err := ReadStrictGPSLocation(gpsFile); err == nil {
+		t.Fatalf("expected error on missing gps-location")
+	}
+	_ = os.WriteFile(gpsFile, []byte(" -23.550520 , -46.633308 \nignored\n"), 0o644)
+	if g, err := ReadStrictGPSLocation(gpsFile); err != nil || g != "-23.550520,-46.633308" {
+		t.Fatalf("ReadStrictGPSLocation failed: %q, %v", g, err)
+	}
+	for _, bad := range []string{"", "0,0", "0.0,-0.000", "91,10", "-90.1,10", "10,180.5", "10", "10,20,30", "+10,20", "10.,20", "1e1,20", "10N,20W", "10;20", "abc,def"} {
+		if g, ok := NormalizeGPS(bad); ok {
+			t.Fatalf("NormalizeGPS(%q) must be invalid, got %q", bad, g)
+		}
+	}
+	for _, good := range []string{"-23.550520123456789,-46.633308123456789", "90,-180", "0,10", "45.5,0"} {
+		if g, ok := NormalizeGPS(good); !ok || g != good {
+			t.Fatalf("NormalizeGPS(%q) must be valid, got %q %v", good, g, ok)
+		}
+	}
+
 	if c, ok := NormalizeCRIDINI("60c0ffee-c0ff-eec0-ffee-c0ffeec0ffee"); !ok || c != "60c0ffeec0ffeec0ffeec0ffeec0ffee" {
 		t.Fatalf("NormalizeCRIDINI hyphenated failed: %q %v", c, ok)
 	}

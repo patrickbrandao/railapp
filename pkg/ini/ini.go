@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -328,6 +329,63 @@ func ReadStrictMachineID(path string) (string, error) {
 		return "", fmt.Errorf("invalid machine-id in %s: must be 32 non-zero hex chars", path)
 	}
 	return crid, nil
+}
+
+// DefaultGPSLocationPath é o arquivo obrigatório com a posição geográfica do servidor (servers.md 3.1.1).
+const DefaultGPSLocationPath = "/etc/gps-location"
+
+var reGPS = regexp.MustCompile(`^(-?[0-9]{1,2}(?:\.[0-9]{1,15})?),(-?[0-9]{1,3}(?:\.[0-9]{1,15})?)$`)
+
+// GPSLocationPath retorna o caminho de /etc/gps-location, substituível por GPS_LOCATION_FILE.
+func GPSLocationPath() string {
+	if p := strings.TrimSpace(os.Getenv("GPS_LOCATION_FILE")); p != "" {
+		return p
+	}
+	return DefaultGPSLocationPath
+}
+
+// NormalizeGPS valida "<latitude>,<longitude>" em graus decimais (lat -90..90, lon -180..180,
+// diferente de 0,0), removendo espaços ao redor da vírgula e preservando os dígitos declarados.
+func NormalizeGPS(raw string) (string, bool) {
+	parts := strings.Split(strings.TrimSpace(raw), ",")
+	if len(parts) != 2 {
+		return "", false
+	}
+	s := strings.TrimSpace(parts[0]) + "," + strings.TrimSpace(parts[1])
+	m := reGPS.FindStringSubmatch(s)
+	if m == nil {
+		return "", false
+	}
+	lat, errLat := strconv.ParseFloat(m[1], 64)
+	lon, errLon := strconv.ParseFloat(m[2], 64)
+	if errLat != nil || errLon != nil || lat < -90 || lat > 90 || lon < -180 || lon > 180 {
+		return "", false
+	}
+	if lat == 0 && lon == 0 {
+		return "", false
+	}
+	return s, true
+}
+
+// ReadStrictGPSLocation lê exclusivamente a primeira linha de path (padrão GPSLocationPath())
+// e exige uma posição "<latitude>,<longitude>" válida, sem fallback.
+func ReadStrictGPSLocation(path string) (string, error) {
+	if path == "" {
+		path = GPSLocationPath()
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read gps-location %s: %w", path, err)
+	}
+	line := strings.TrimPrefix(string(data), "\uFEFF")
+	if idx := strings.IndexAny(line, "\r\n"); idx >= 0 {
+		line = line[:idx]
+	}
+	gps, ok := NormalizeGPS(line)
+	if !ok {
+		return "", fmt.Errorf("invalid gps-location in %s: expected \"<latitude>,<longitude>\" in decimal degrees (e.g. -23.550520,-46.633308)", path)
+	}
+	return gps, nil
 }
 
 // NormalizeCRIDINI normaliza crid vindo de arquivos .ini (aceita maiúsculas e formato 8-4-4-4-12).

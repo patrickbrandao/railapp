@@ -41,6 +41,14 @@ func TestLoadLocalServerAntiCloningAndStrictJSON(t *testing.T) {
 	srvPath := filepath.Join(dir, "server.ini")
 
 	_ = os.WriteFile(midPath, []byte("7a11c0de88994455aabbccddeeff0044\n"), 0o644)
+
+	// /etc/gps-location é obrigatório: ausência aborta o carregamento
+	gpsPath := filepath.Join(dir, "gps-location")
+	t.Setenv("GPS_LOCATION_FILE", gpsPath)
+	if _, err := LoadLocalServer(srvPath, midPath, false, nil); err == nil {
+		t.Fatalf("expected error when gps-location is missing")
+	}
+	_ = os.WriteFile(gpsPath, []byte("-22.905560,-47.060830\n"), 0o644)
 	// Simula VM clonada com crid antigo e id=2
 	clonedINI := `uuid=019e9a05-2000-7111-8222-000000000002
 crid=60c0ffeec0ffeec0ffeec0ffeec0ffee
@@ -51,6 +59,7 @@ name=srv-002
 hostname=CLOUD02.example.net.
 address=198.18.7.2, [2001:db8:0128::2]:48100, CLOUD02.example.net, invalid_@@, 198.18.7.2
 asn=65535
+gps=10.5,20.5
 `
 	_ = os.WriteFile(srvPath, []byte(clonedINI), 0o644)
 
@@ -76,6 +85,12 @@ asn=65535
 	if srv.ASN != 0 {
 		t.Fatalf("reserved ASN 65535 must be rejected to 0, got %d", srv.ASN)
 	}
+	if srv.GPS != "-22.905560,-47.060830" {
+		t.Fatalf("expected gps imposed from gps-location, got %q", srv.GPS)
+	}
+	if onDisk, _ := os.ReadFile(srvPath); !strings.Contains(string(onDisk), "gps=-22.905560,-47.060830\n") {
+		t.Fatalf("expected server.ini persisted with local gps, got:\n%s", onDisk)
+	}
 
 	rawJSON, err := json.Marshal(srv)
 	if err != nil {
@@ -86,8 +101,8 @@ asn=65535
 	}
 	var m map[string]any
 	_ = json.Unmarshal(rawJSON, &m)
-	if len(m) != 13 {
-		t.Fatalf("expected exact 13 JSON fields, got %d: %s", len(m), rawJSON)
+	if len(m) != 14 {
+		t.Fatalf("expected exact 14 JSON fields, got %d: %s", len(m), rawJSON)
 	}
 }
 

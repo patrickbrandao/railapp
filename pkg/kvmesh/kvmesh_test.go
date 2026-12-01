@@ -69,6 +69,9 @@ func stringsRepeatHex(c byte, n int) string {
 
 func TestBootstrapJoinVLinksAndAutoMeshEndToEnd(t *testing.T) {
 	base := t.TempDir()
+	gpsPath := filepath.Join(base, "gps-location")
+	_ = os.WriteFile(gpsPath, []byte("-23.550520,-46.633308\n"), 0o644)
+	t.Setenv("GPS_LOCATION_FILE", gpsPath)
 
 	setupNode := func(idx int, crid string) (*Orchestrator, *kvsync.Engine, *httptest.Server, string) {
 		nDir := filepath.Join(base, "node"+strconv.Itoa(idx))

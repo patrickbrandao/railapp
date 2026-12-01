@@ -96,7 +96,7 @@ Todos os manifestos da malha trafegam no workspace **`"railapp"`** do `kvsync`:
 
 | Entidade | `type` no envelope | `payload.key` | `payload.value` | Materialização local |
 |---|---|---|---|---|
-| **Server** | `"kvsync.server"` | `"servers/<srvid>"` | Objeto JSON de 13 campos (`./specs/servers.md`) | `/etc/railapp/servers/<srvid>.ini` (e `/etc/railapp/server.ini` para o `crid` local) |
+| **Server** | `"kvsync.server"` | `"servers/<srvid>"` | Objeto JSON de 14 campos (`./specs/servers.md`) | `/etc/railapp/servers/<srvid>.ini` (e `/etc/railapp/server.ini` para o `crid` local) |
 | **VLink** | `"kvsync.vlink"` | `"vlinks/<srvid>/<name>"` | Objeto JSON de 23 campos (`./specs/vlinks.md`) | Apenas leitura/cache global; o próprio servidor publica seus `/etc/railapp/vlinks/*.ini` locais |
 | **Tunnel** | `"kvsync.tunnel"` | `"tunnels/<name>"` | Objeto JSON de 65 campos + `params` (`./specs/tunnels.md`) | `/etc/railapp/tunnels/<name>.ini` (`0600`) para todos os túneis em que o servidor local participa |
 

@@ -32,14 +32,19 @@ No servidor remoto, valide e instale as dependências base:
    ```bash
    cat /etc/machine-id
    ```
-2. **Instale o FRRouting (`frr`), `chrony` (obrigatório para medição de latência unidirecional do OSPF) e ferramentas WireGuard:**
+2. **Grave a posição GPS do servidor em `/etc/gps-location` (obrigatório; formato numérico `latitude,longitude` em graus decimais — sem esse arquivo os serviços RailApp e o `join` recusam a execução):**
+   ```bash
+   echo "-23.550520,-46.633308" > /etc/gps-location   # substitua pela posição real do servidor
+   cat /etc/gps-location
+   ```
+3. **Instale o FRRouting (`frr`), `chrony` (obrigatório para medição de latência unidirecional do OSPF) e ferramentas WireGuard:**
    ```bash
    apt-get update
    apt-get install -y frr frr-pythontools chrony wireguard-tools
    systemctl enable --now chrony
    ```
    > Não é necessário configurar `/etc/frr/daemons`, `/etc/frr/frr.conf` nem `sysctl` (`ip_forward`, `rp_filter=0`) manualmente — o `railapp-ospf` assume o gerenciamento declarativo desses arquivos e parâmetros automaticamente.
-3. **Firewall / portas de rede:**
+4. **Firewall / portas de rede:**
    - **TCP `48100`** (entrada/saída entre os nós na interface externa) — sincronização `railapp-kvsync`.
    - **UDP para WireGuard** (portas alocadas dinamicamente pelos túneis conforme os `vlinks`) — tráfego dos túneis.
    - **UDP `48101`** (apenas **dentro** das interfaces de túnel) — sondas *ping-pong* 3-way do `railapp-ospf`.
@@ -119,7 +124,7 @@ railappctl server join --seed "${SEED_ADDR}"
 ```
 
 O que acontece automaticamente nesse passo:
-- Lê `/etc/machine-id` como `crid`;
+- Lê `/etc/machine-id` como `crid` e `/etc/gps-location` como `gps`;
 - Sincroniza `servers/*` a partir do servidor semente e seleciona o menor `id` livre (`1`–`999`), derivando `srvid`, `lo4` (`169.254.252.0/22`) e `lo6` (`fd00:169:254:255::/64`);
 - Publica `servers/<srvid>` com `role=${NEW_ROLE}` no `kvsync`, aguarda a janela de confirmação de `1,5s` e materializa `/etc/railapp/server.ini` e `/etc/railapp/servers/*.ini`;
 - Conecta automaticamente aos demais peers conforme a topologia da `role` (para `core`, *full-mesh* com todos os demais `core`).

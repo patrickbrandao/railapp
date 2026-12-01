@@ -106,7 +106,7 @@ Commands:
   server join --seed <host[:port]>  Join an existing mesh via seed server
   discover-vlinks [--force]         Inspect local interfaces and generate /etc/railapp/vlinks/*.ini
   mesh plan [--apply]               Plan auto-mesh tunnels (and publish to kvsync with --apply)
-  validate                          Validate /etc/machine-id and all manifests in /etc/railapp/
+  validate                          Validate /etc/machine-id, /etc/gps-location and all manifests in /etc/railapp/
   status                            Display local server, kvsync hash, manifest counts and streams
   peers                             Display kvsync peers and runtime WebSocket connection status
   ospf status [--pretty]            Display runtime OSPF state, clock sync and tunnel latency costs
@@ -128,6 +128,9 @@ func daemonReachable(apiBase string) bool {
 
 func openOfflineOrchestrator(etcDir, machineIDFile string) (*kvmesh.Orchestrator, func(), error) {
 	if _, err := ini.ReadStrictMachineID(machineIDFile); err != nil {
+		return nil, nil, err
+	}
+	if _, err := ini.ReadStrictGPSLocation(""); err != nil {
 		return nil, nil, err
 	}
 	dbDir := "/var/lib/railapp/kvsync"
@@ -349,6 +352,7 @@ func runValidateCmd(etcDir, machineIDFile string) error {
 	report := map[string]any{
 		"valid":         len(issues) == 0,
 		"machine_id":    crid,
+		"gps_location":  localSrv.GPS,
 		"local_server":  localSrv,
 		"servers_count": len(inv),
 		"vlinks_count":  len(vls),

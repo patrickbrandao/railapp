@@ -37,6 +37,7 @@ function server(id, name, role, pub, extra = {}) {
     asn: 0,
     lo4: lo4(id),
     lo6: lo6(id),
+    gps: `${(-23.5 + id * 0.37).toFixed(6)},${(-46.6 + id * 0.53).toFixed(6)}`,
     ...extra,
   };
 }

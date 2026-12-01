@@ -242,6 +242,9 @@ func (o *Orchestrator) JoinViaSeed(ctx context.Context, seedRaw, hostnameFallbac
 	if err != nil {
 		return servers.Server{}, err
 	}
+	if _, err := ini.ReadStrictGPSLocation(""); err != nil {
+		return servers.Server{}, err
+	}
 	localDraft, err := servers.LoadLocalServer(o.cfg.ServerINIPath(), o.cfg.MachineIDPath, false, nil)
 	if err != nil {
 		return servers.Server{}, err
@@ -615,7 +618,23 @@ func (o *Orchestrator) materializeServersLocked() (servers.Server, map[string]se
 		if len(myMatches) > 1 {
 			o.cfg.Logf("CRITICAL: duplicate active server records for local crid %s; selecting lowest srvid=%s", localSrv.CRID, myMatches[0].SRVID)
 		}
+		localGPS := localSrv.GPS
 		localSrv = myMatches[0]
+		// Republica o próprio registro quando gps divergir de /etc/gps-location (servers.md 5.3 item 5)
+		if localSrv.GPS != localGPS {
+			upd := localSrv
+			upd.GPS = localGPS
+			if norm, nErr := servers.NormalizeFromStruct(upd, nil); nErr != nil {
+				o.cfg.Logf("gps republish for srvid=%s skipped: %v", localSrv.SRVID, nErr)
+			} else if _, _, pErr := o.engine.PutLocal(o.cfg.Workspace, "servers/"+norm.SRVID, "kvsync.server", 1, 0, norm); pErr != nil {
+				o.cfg.Logf("gps republish for srvid=%s failed: %v", localSrv.SRVID, pErr)
+			} else {
+				o.cfg.Logf("republished servers/%s with gps=%s (was %q)", norm.SRVID, norm.GPS, localSrv.GPS)
+				localSrv = norm
+				active[norm.SRVID] = norm
+				writeIfChanged(filepath.Join(o.cfg.ServersDir(), norm.SRVID+".ini"), 0o755, 0o644, servers.FormatINI(norm))
+			}
+		}
 		writeIfChanged(o.cfg.ServerINIPath(), 0o755, 0o644, servers.FormatINI(localSrv))
 	}
 

@@ -746,7 +746,7 @@ func (s *Service) UpdateServer(ctx context.Context, srvid string, patch servers.
 	if !exists {
 		return servers.Server{}, "", fmt.Errorf("server %s not found", srvid)
 	}
-	// Preserva campos imutáveis (id, srvid, crid, uuid, lo4, lo6)
+	// Preserva campos imutáveis (id, srvid, crid, uuid, lo4, lo6, gps)
 	if patch.Status != "" {
 		cur.Status = patch.Status
 	}

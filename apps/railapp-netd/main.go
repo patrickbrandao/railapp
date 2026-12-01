@@ -40,6 +40,12 @@ func main() {
 		fmt.Fprintf(os.Stderr, "railapp-netd: critical error: %v\n", err)
 		os.Exit(1)
 	}
+	// Presença obrigatória de /etc/gps-location com posição válida (servers.md 3.1.1).
+	gps, err := ini.ReadStrictGPSLocation("")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "railapp-netd: critical error: %v\n", err)
+		os.Exit(1)
+	}
 
 	logf := func(format string, args ...any) {
 		fmt.Fprintf(os.Stderr, "[railapp-netd] "+format+"\n", args...)
@@ -47,8 +53,8 @@ func main() {
 
 	now := time.Now().UTC()
 	bootEventID := ini.Gen.GenerateAt(uuidv7.Level3, now).String()
-	logf("boot agent=%s agent_uuid=%s crid=%s workspace=%s hostname=%s etc=%s interval=%s event_uuid=%s",
-		lhident.AgentName(), lhident.AgentUUID(), crid, lhident.Workspace(), lhident.Hostname(), *etcDir, *interval, bootEventID)
+	logf("boot agent=%s agent_uuid=%s crid=%s gps=%s workspace=%s hostname=%s etc=%s interval=%s event_uuid=%s",
+		lhident.AgentName(), lhident.AgentUUID(), crid, gps, lhident.Workspace(), lhident.Hostname(), *etcDir, *interval, bootEventID)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

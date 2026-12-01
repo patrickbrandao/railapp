@@ -132,6 +132,11 @@ func runServe(args []string, kvAPIDef, kvToken, workspace string) error {
 		fmt.Fprintf(os.Stderr, "[railapp-admin] "+format+"\n", a...)
 	}
 
+	// Presença obrigatória de /etc/gps-location com posição válida (servers.md 3.1.1).
+	if _, err := ini.ReadStrictGPSLocation(""); err != nil {
+		return err
+	}
+
 	bootEventID := ini.Gen.GenerateAt(uuidv7.Level3, time.Now().UTC()).String()
 	logf("boot agent=%s agent_uuid=%s workspace=%s hostname=%s listen=%s web_dir=%s kvsync=%s event_uuid=%s",
 		lhident.AgentName(), lhident.AgentUUID(), workspace, lhident.Hostname(), *listenAddr, *webDir, *kvAPI, bootEventID)
