@@ -80,7 +80,7 @@ func PlanAutoMesh(
 	})
 
 	usedTunnelIDs := make(map[int]bool)
-	usedPorts := make(map[string]bool)     // "srvid|bind|port"
+	usedPorts := make(map[string]bool)     // "srvid|port" (WireGuard faz bind wildcard dual-stack no kernel Linux)
 	coveredGroups := make(map[string]bool) // "srvidA|srvidB|groupA|groupB"
 	existingNames := make(map[string]bool)
 
@@ -96,10 +96,10 @@ func PlanAutoMesh(
 			gk := fmt.Sprintf("%s|%s|%s|%s", t.ASRVID, t.BSRVID, t.AGroup, t.BGroup)
 			coveredGroups[gk] = true
 			if t.APort > 0 {
-				usedPorts[fmt.Sprintf("%s|%s|%d", t.ASRVID, t.ABind, t.APort)] = true
+				usedPorts[fmt.Sprintf("%s|%d", t.ASRVID, t.APort)] = true
 			}
 			if t.BPort > 0 {
-				usedPorts[fmt.Sprintf("%s|%s|%d", t.BSRVID, t.BBind, t.BPort)] = true
+				usedPorts[fmt.Sprintf("%s|%d", t.BSRVID, t.BPort)] = true
 			}
 		}
 	}
@@ -122,7 +122,7 @@ func PlanAutoMesh(
 			if !vlinks.PortAllowed(vl.UDPDPorts, p) {
 				continue
 			}
-			key := fmt.Sprintf("%s|%s|%d", srvid, vl.Bind, p)
+			key := fmt.Sprintf("%s|%d", srvid, p)
 			if !usedPorts[key] {
 				usedPorts[key] = true
 				return p, nil

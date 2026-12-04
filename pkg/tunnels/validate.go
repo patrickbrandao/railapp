@@ -340,7 +340,11 @@ func ValidateLocalTunnels(mySRVID string, tunnels map[string]Tunnel, localVLinks
 			sharedPortDriver := strings.HasPrefix(t.Type, "vxlan") || strings.HasPrefix(t.Type, "geneve") ||
 				strings.HasPrefix(t.Type, "bareudp") || strings.HasPrefix(t.Type, "fou") || strings.HasPrefix(t.Type, "gue")
 			if localPort > 0 && spec.UsesPorts != "" && !sharedPortDriver {
-				key := fmt.Sprintf("%s|%s|%d", localBind, spec.UsesPorts, localPort)
+				bindKey := localBind
+				if strings.HasPrefix(t.Type, "wireguard") {
+					bindKey = "*"
+				}
+				key := fmt.Sprintf("%s|%s|%d", bindKey, spec.UsesPorts, localPort)
 				if prev, dup := usedPortBind[key]; dup {
 					issues = append(issues, ValidationIssue{Tunnel: name, Reason: fmt.Sprintf("port collision on %s with %s", key, prev)})
 				} else {

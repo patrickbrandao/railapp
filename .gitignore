@@ -47,3 +47,4 @@ coverage.*
 *.pem
 *.key
 .claude/settings.local.json
+./run-local-*.sh
